@@ -1,5 +1,6 @@
 // Babes' brain-on-device: turns a spoken phrase into an action.
 // Pure functions only (no DOM), so it runs in the browser and in `node --test`.
+import { chatTopic } from './chat.js';
 
 // ---------------------------------------------------------------------------
 // App catalog. `scheme` opens the installed app; `web` is the fallback.
@@ -325,6 +326,9 @@ const RULES = [
   (t) => (/^(what time is it|what's the time|time)$/.test(t) ? { type: 'time' } : null),
   (t) => (/^(what's the date|what is the date|what day is it|today's date)$/.test(t) ? { type: 'date' } : null),
   (t) => (/^(i love you|you're cute|you are cute|good (girl|boy|bot)|thank you|thanks)$/.test(t) ? { type: 'affection' } : null),
+
+  // Small talk ("how are you", "i'm sad", "good night") — answered on the phone, see chat.js.
+  (t) => { const c = chatTopic(t); return c ? { type: 'chat', ...c } : null; },
 
   // Plain questions go to the web ("how tall is everest") — checked after time/date/jokes.
   (t) => (/^(what|what's|who|who's|whos|when|where|why|how|which|is|are|does|do|can)\b\s+\S+/.test(t) && !/^(what can you do)$/.test(t)

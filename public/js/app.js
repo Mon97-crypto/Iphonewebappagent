@@ -1,6 +1,7 @@
 import { parse, splitRecipient, findContact, urls, sendTarget, restoreCase, APPS } from './commands.js';
 import { initBabes, react, startPeekActs, enableFeel, setSensitivity } from './babes.js';
 import { photoFlow } from './photo.js';
+import { chatReply, CHAT_MOOD } from './chat.js';
 
 // ===========================================================================
 // Storage
@@ -112,8 +113,17 @@ function talk(text, { vocal = false } = {}) {
     if (!vocal) mood('happy', 700);
     if (resume) setTimeout(() => listener.resume(), 250);
   };
+  if (resume) setTimeout(() => speechSynthesis.speak(u), 200);
+  else speechSynthesis.speak(u);
+}
+// iOS keeps a page silent until it first speaks during a tap. Unlock on the first touch.
+function unlockVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(' ');
+  u.volume = 0;
   speechSynthesis.speak(u);
 }
+addEventListener('pointerdown', unlockVoice, { once: true, capture: true });
 
 // ===========================================================================
 // Ears: the iPhone's built-in speech recognition (webkitSpeechRecognition)
@@ -301,7 +311,9 @@ async function run(a, raw = '') {
   handoffEl.hidden = true;
   handoffEl.replaceChildren();
   switch (a.type) {
-    case 'empty': return;
+    case 'empty': // just her name: "hey babes"
+      return raw.trim() ? chat('wake') : undefined;
+    case 'chat': return chat(a.topic, a.what);
     case 'stop':
       speechSynthesis?.cancel();
       if (listener.dictating) return listener.stopDictation();
@@ -477,6 +489,14 @@ async function brainCall(payload) {
   return data;
 }
 
+// Small talk: a matching face, then a spoken answer. No AI involved.
+function chat(topic, what = '') {
+  const look = CHAT_MOOD[topic];
+  if (look) react(pip, look, { say: () => {}, sounds: S().sounds, voice: null });
+  if (look === 'hug') setTimeout(() => react(pip, 'hug-end', {}), 2200); // a spoken hug lets go by itself
+  say(chatReply(topic, { name: S().name, what }), { state: topic === 'insult' ? 'confused' : 'happy' });
+}
+
 async function think(raw, freeMsg) {
   if (!isPro()) {
     return upsell(freeMsg ? `${freeMsg} With Pro I understand anything you say!` : "I didn't get that one 🙈 Say “help”, or get Pro and I'll understand anything!");
@@ -497,7 +517,7 @@ async function think(raw, freeMsg) {
     }
     say(out.reply || 'Done!');
   } catch (e) {
-    if (e.message !== 'pro_required') say(e.message, { speak: false, state: 'confused' });
+    if (e.message !== 'pro_required') { toast(e.message); say(chatReply('unknown'), { state: 'confused' }); }
   }
 }
 
@@ -565,7 +585,7 @@ $('#reply-row').addEventListener('click', (e) => {
 });
 
 function upsell(msg) {
-  if (S().freeMode) return say('I need a connection for the smart stuff 🌐 Try again in a moment!', { speak: false, state: 'confused' });
+  if (S().freeMode) return say(chatReply('unknown'), { state: 'confused' });
   say(msg, { state: 'confused' });
   const b = el('button', { className: 'btn primary', textContent: '⭐ Try Babes Pro: $2/month' });
   b.onclick = () => openSettings(true);
