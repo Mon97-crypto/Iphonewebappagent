@@ -126,6 +126,7 @@ const listener = {
   dictating: false,
   padBase: '',
   start({ handsFree = false } = {}) {
+    this._spawnedOnce = false;
     if (!SR) {
       say('My ears need Safari on iOS 14.5 or newer. You can type, or use the 🎤 on your keyboard!', { speak: false, state: 'confused' });
       $('#type-input').focus();
@@ -138,13 +139,19 @@ const listener = {
     mood('listening');
   },
   _spawn() {
-    try { this.rec?.abort(); } catch {}
+    // Retire the old recognizer silently: its "end" must not trigger another restart.
+    const old = this.rec;
+    if (old) { old.onresult = old.onerror = old.onend = null; try { old.abort(); } catch {} }
     const rec = new SR();
     rec.lang = S().lang;
     rec.interimResults = true;
     rec.continuous = this.handsFree || this.dictating;
     rec.maxAlternatives = 1;
-    let finalText = '';
+    // iPhone Safari rarely marks continuous speech "final", so hands-free acts on a
+    // short pause instead, and keeps track of the words it has already handled.
+    let finalText = '', lastShown = '', handled = '', pauseTimer = null;
+    const respawned = this._spawnedOnce;
+    this._spawnedOnce = true;
     rec.onresult = (e) => {
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -152,7 +159,8 @@ const listener = {
         if (r.isFinal) finalText += r[0].transcript;
         else interim += r[0].transcript;
       }
-      const shown = (finalText + interim).trim();
+      let shown = (finalText + interim).trim();
+      lastShown = shown;
       if (this.dictating) {
         padText.value = (this.padBase + ' ' + shown).trim();
         transcriptEl.textContent = '✍️ listening…';
@@ -167,16 +175,31 @@ const listener = {
           this.padBase = padText.value;
           finalText = '';
         }
+      } else if (this.handsFree) {
+        const full = Array.from(e.results, (r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+        const fresh = (full.toLowerCase().startsWith(handled.toLowerCase()) ? full.slice(handled.length) : full).trim();
+        transcriptEl.textContent = fresh ? `“${fresh}”` : '';
+        const act = () => {
+          clearTimeout(pauseTimer);
+          if (!fresh) return;
+          handled = full; finalText = ''; lastShown = '';
+          heard(fresh);
+        };
+        clearTimeout(pauseTimer);
+        if (e.results[e.results.length - 1].isFinal) act();
+        else pauseTimer = setTimeout(act, 1100);
       } else {
         transcriptEl.textContent = shown ? `“${shown}”` : '';
-        if (finalText.trim() && this.handsFree) {
-          const said = finalText.trim();
-          finalText = '';
-          heard(said);
-        }
       }
     };
     rec.onerror = (e) => {
+      if ((e.error === 'not-allowed' || e.error === 'service-not-allowed') && respawned && this.handsFree) {
+        // iOS sometimes won't restart the mic on its own; a tap brings it back.
+        this.active = false; this.handsFree = false;
+        setHandsFreeUI(false);
+        say('I dozed off 😴 Tap me or Hands-free to keep listening.', { speak: false, state: 'sleepy' });
+        return;
+      }
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         this.active = false;
         mood('confused');
@@ -185,8 +208,18 @@ const listener = {
       }
     };
     rec.onend = () => {
-      if (!this.handsFree && !this.dictating && finalText.trim()) heard(finalText.trim());
-      finalText = '';
+      clearTimeout(pauseTimer);
+      if (rec !== this.rec) return; // a retired recognizer
+      // Tap mode: iOS may end without a "final" result, so use the last words heard.
+      const said = (finalText || lastShown).trim();
+      if (!this.handsFree && !this.dictating && said) heard(said);
+      if (this.handsFree && !this.dictating && rec.onresult && lastShown && !this.paused) {
+        // words still waiting for the pause when the session ended
+        const full = lastShown.trim(), fresh = full.toLowerCase().startsWith(handled.toLowerCase()) ? full.slice(handled.length).trim() : full;
+        if (fresh) heard(fresh);
+      }
+      if (this.dictating) this.padBase = padText.value;
+      finalText = ''; lastShown = '';
       if (this.active && !this.paused && (this.handsFree || this.dictating) && document.visibilityState === 'visible') {
         setTimeout(() => this.active && !this.paused && this._spawn(), 150);
       } else if (!this.handsFree && !this.dictating) {
