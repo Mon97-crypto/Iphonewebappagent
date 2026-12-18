@@ -1,0 +1,18 @@
+{
+  "name": "pip-voice-buddy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pip — a cute, hands-free voice buddy for iPhone (PWA on Vercel)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "npx vercel dev"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Pip — your tiny voice buddy</title>
+  <meta name="description" content="Pip is a cute, hands-free voice buddy for iPhone. Say “insta open”, dictate texts, and let Pip polish and send them." />
+  <meta name="theme-color" content="#fff4ec" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Pip" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body data-skin="peach">
+  <!-- ============ Consent / onboarding ============ -->
+  <section id="consent" class="screen" hidden>
+    <div class="consent-card">
+      <div class="mini-pip" aria-hidden="true"></div>
+      <h1>Hi, I'm <span class="buddy-name">Pip</span>!</h1>
+      <p class="lead">Your tiny voice buddy. Say <b>“insta open”</b> and I'll open it. Say <b>“type…”</b> and I'll write it down, tidy it up and send it wherever you want.</p>
+      <ul class="promises">
+        <li><span>🎙️</span><div><b>I only listen when you let me.</b> When you tap my button, or turn on hands-free mode.</div></li>
+        <li><span>📱</span><div><b>Your iPhone's own speech recognition</b> turns your voice into text. I never record or keep audio.</div></li>
+        <li><span>🔒</span><div><b>Your contacts and notes stay on this phone.</b> Only Pro's AI features send the words of a request to my AI helper.</div></li>
+      </ul>
+      <label class="check"><input type="checkbox" id="consent-check" /> <span>I agree that Pip can use my microphone and speech recognition while the app is open.</span></label>
+      <button id="consent-go" class="btn primary big" disabled>Let's be friends ✨</button>
+      <p class="tiny">You can turn the mic off any time in Settings → Safari → Microphone, and erase everything in Pip's settings.</p>
+    </div>
+  </section>
+
+  <!-- ============ Main ============ -->
+  <main id="app" class="screen" hidden>
+    <header class="topbar">
+      <button id="btn-handsfree" class="chip" aria-pressed="false" title="Hands-free mode">
+        <span class="dot"></span><span class="label">Hands-free</span>
+      </button>
+      <span id="pro-badge" class="pro-badge" hidden>PRO</span>
+      <button id="btn-settings" class="icon-btn" aria-label="Settings">⚙︎</button>
+    </header>
+
+    <section class="stage">
+      <div id="bubble" class="bubble" aria-live="polite">Tap me and say something!</div>
+      <button id="pip" class="pip" data-state="idle" aria-label="Talk to Pip">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <radialGradient id="body-g" cx="40%" cy="35%" r="70%">
+              <stop offset="0%" stop-color="var(--pip-light)" />
+              <stop offset="100%" stop-color="var(--pip)" />
+            </radialGradient>
+          </defs>
+          <g class="leaf">
+            <path d="M100 38 C 98 26, 102 18, 108 12" stroke="var(--leaf-dark)" stroke-width="4" fill="none" stroke-linecap="round" />
+            <path d="M108 14 C 122 4, 138 8, 140 18 C 128 26, 114 24, 108 14 Z" fill="var(--leaf)" />
+            <path d="M102 20 C 90 8, 74 10, 72 20 C 82 28, 96 28, 102 20 Z" fill="var(--leaf)" opacity=".85" />
+          </g>
+          <g class="body">
+            <ellipse class="shadow" cx="100" cy="186" rx="52" ry="8" fill="#000" opacity=".08" />
+            <path d="M100 36 C 150 36, 176 76, 176 118 C 176 158, 144 180, 100 180 C 56 180, 24 158, 24 118 C 24 76, 50 36, 100 36 Z" fill="url(#body-g)" />
+            <ellipse cx="72" cy="70" rx="16" ry="9" fill="#fff" opacity=".35" transform="rotate(-25 72 70)" />
+            <g class="eyes">
+              <g class="eye eye-l"><ellipse cx="74" cy="112" rx="10" ry="13" fill="#2b2136" /><circle cx="78" cy="106" r="4" fill="#fff" /></g>
+              <g class="eye eye-r"><ellipse cx="126" cy="112" rx="10" ry="13" fill="#2b2136" /><circle cx="130" cy="106" r="4" fill="#fff" /></g>
+              <g class="happy-eyes"><path d="M64 114 Q74 100 84 114" stroke="#2b2136" stroke-width="5" fill="none" stroke-linecap="round" /><path d="M116 114 Q126 100 136 114" stroke="#2b2136" stroke-width="5" fill="none" stroke-linecap="round" /></g>
+            </g>
+            <ellipse cx="56" cy="134" rx="11" ry="7" fill="var(--blush)" opacity=".7" />
+            <ellipse cx="144" cy="134" rx="11" ry="7" fill="var(--blush)" opacity=".7" />
+            <path class="mouth" d="M90 136 Q100 146 110 136" stroke="#2b2136" stroke-width="4" fill="none" stroke-linecap="round" />
+            <ellipse class="mouth-open" cx="100" cy="140" rx="8" ry="7" fill="#2b2136" />
+          </g>
+        </svg>
+        <span class="ring"></span>
+      </button>
+      <p id="transcript" class="transcript" aria-live="polite"></p>
+      <div id="handoff" class="handoff" hidden></div>
+    </section>
+
+    <!-- Dictation pad -->
+    <section id="pad" class="pad" hidden>
+      <div class="pad-head">
+        <span>✍️ Dictation pad</span>
+        <button id="pad-close" class="icon-btn small" aria-label="Close pad">✕</button>
+      </div>
+      <textarea id="pad-text" rows="4" placeholder="Say “type” and start talking…"></textarea>
+      <div class="magic-row" id="magic-row">
+        <span class="magic-label">✨ Magic</span>
+        <button data-style="polished, with grammar and punctuation fixed">Polish</button>
+        <button data-style="funnier and playful">Funny</button>
+        <button data-style="sweet and warm">Sweet</button>
+        <button data-style="professional and concise">Formal</button>
+        <button data-style="shorter">Shorter</button>
+        <button data-style="with fitting emojis">Emoji</button>
+        <button data-style="translated to Spanish">🇪🇸</button>
+        <button data-style="translated to Hindi">🇮🇳</button>
+        <button data-style="translated to French">🇫🇷</button>
+      </div>
+      <div class="send-row">
+        <button class="btn" data-send="copy">📋 Copy</button>
+        <button class="btn" data-send="sms">💬 Text</button>
+        <button class="btn" data-send="whatsapp">🟢 WhatsApp</button>
+        <button class="btn" data-send="mail">✉️ Mail</button>
+        <button class="btn" data-send="x">𝕏 Post</button>
+        <button class="btn" data-send="share">⬆️ Share</button>
+      </div>
+    </section>
+
+    <footer class="composer">
+      <form id="type-form" autocomplete="off">
+        <input id="type-input" type="text" enterkeyhint="go" placeholder="Or type here (try “insta open”)" />
+        <button class="btn primary" type="submit">Go</button>
+      </form>
+      <div class="hints" id="hints">
+        <button>insta open</button><button>type hello world</button><button>text mom saying on my way</button><button>play lofi on spotify</button><button>set a timer for 5 minutes</button><button>coffee near me</button><button>turn on the flashlight</button><button>when I say bedtime then play rain sounds</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ============ Settings sheet ============ -->
+  <dialog id="settings" class="sheet">
+    <form method="dialog" class="sheet-inner">
+      <div class="sheet-head"><h2>Settings</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></div>
+
+      <section class="card pro-card" id="pro-card">
+        <h3>Pip Pro <span class="price">$2/month</span></h3>
+        <ul class="pro-list">
+          <li>🧠 <b>Understands anything</b>: “I'm late, tell Sam I'll be 10 minutes” just works</li>
+          <li>✨ <b>Magic Rewrite</b>: polish, funnier, formal, shorter, emoji</li>
+          <li>🌍 <b>Instant translate</b> of anything you dictate</li>
+          <li>💬 <b>Ask Pip anything</b>: quick spoken answers</li>
+          <li>🎨 <b>All Pip colors</b> and unlimited taught phrases</li>
+        </ul>
+        <div id="pro-actions">
+          <button type="button" id="btn-upgrade" class="btn primary big">Get Pro, $2/month</button>
+          <div class="row"><input id="code-input" placeholder="Have a code?" /><button type="button" id="btn-code" class="btn">Redeem</button></div>
+        </div>
+        <div id="pro-active" hidden>
+          <p>You're Pro. Thank you for supporting Pip 💛</p>
+          <button type="button" id="btn-manage" class="btn">Manage subscription</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Your buddy</h3>
+        <label class="field">Name (also the wake word in hands-free mode)<input id="set-name" maxlength="16" /></label>
+        <label class="field">Color
+          <div class="skins" id="skins">
+            <button type="button" data-skin="peach" class="skin peach" aria-label="Peach"></button>
+            <button type="button" data-skin="mint" class="skin mint pro" aria-label="Mint (Pro)"></button>
+            <button type="button" data-skin="lavender" class="skin lavender pro" aria-label="Lavender (Pro)"></button>
+            <button type="button" data-skin="sky" class="skin sky pro" aria-label="Sky (Pro)"></button>
+            <button type="button" data-skin="midnight" class="skin midnight pro" aria-label="Midnight (Pro)"></button>
+          </div>
+        </label>
+        <label class="toggle"><input type="checkbox" id="set-voice" /> <span>Pip talks back</span></label>
+        <label class="toggle"><input type="checkbox" id="set-wake" /> <span>Hands-free needs the wake word (“hey <span class="buddy-name">Pip</span>”)</span></label>
+        <label class="toggle"><input type="checkbox" id="set-auto" /> <span>Open apps right away (no confirm tap)</span></label>
+        <label class="field">Language
+          <select id="set-lang">
+            <option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India)</option>
+            <option value="es-ES">Español</option><option value="fr-FR">Français</option><option value="de-DE">Deutsch</option>
+            <option value="hi-IN">हिन्दी</option><option value="pt-BR">Português (BR)</option><option value="it-IT">Italiano</option><option value="ja-JP">日本語</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="card">
+        <h3>People</h3>
+        <p class="tiny">So “text mom” knows who mom is. Saved only on this phone.</p>
+        <div id="contact-list" class="list"></div>
+        <div class="contact-form">
+          <input id="c-name" placeholder="Name (e.g. Mom)" />
+          <input id="c-phone" placeholder="Phone (+1 555…)" inputmode="tel" />
+          <input id="c-email" placeholder="Email (optional)" inputmode="email" />
+          <input id="c-nick" placeholder="Nicknames, comma separated" />
+          <button type="button" id="c-add" class="btn">Add person</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Taught phrases</h3>
+        <p class="tiny">Say “when I say <i>bedtime</i> then <i>play rain sounds</i>”. Free: 3, Pro: unlimited.</p>
+        <div id="custom-list" class="list"></div>
+      </section>
+
+      <section class="card">
+        <h3>Notes</h3>
+        <div id="notes-list" class="list"></div>
+      </section>
+
+      <section class="card">
+        <h3>Superpowers: Pip Bridge</h3>
+        <p class="tiny">Web apps can't flip iPhone switches by themselves, but Apple Shortcuts can. Make one shortcut and Pip can control your flashlight, Wi-Fi, Focus, smart lights and more:</p>
+        <ol class="tiny steps">
+          <li>Open <b>Shortcuts</b> → <b>+</b> → name it <b>Pip Bridge</b>.</li>
+          <li>Add <b>Receive Text input from Share Sheet</b> (if there's no input: <i>Ask For Text</i>).</li>
+          <li>Add <b>If Shortcut Input contains “flashlight on”</b> → <b>Set Flashlight On</b>. Repeat for “flashlight off”, “wifi off”, “do not disturb on”, “note …” → <i>Append to Note</i>, “reminder …” → <i>Add New Reminder</i>…</li>
+          <li>Then just say <b>“turn on the flashlight”</b>.</li>
+        </ol>
+        <label class="toggle"><input type="checkbox" id="set-bridge" /> <span>I made the Pip Bridge shortcut</span></label>
+      </section>
+
+      <section class="card">
+        <h3>Privacy</h3>
+        <p class="tiny">Speech recognition is your iPhone's own (Apple). Pip never records audio. Pro AI requests send only the words of that request (and the first names of your saved people) to Pip's AI helper, and Pip keeps no copy of them.</p>
+        <button type="button" id="btn-wipe" class="btn danger">Erase everything on this phone</button>
+      </section>
+      <p class="tiny center">Pip v1.0 · made with 💛</p>
+    </form>
+  </dialog>
+
+  <!-- Install hint for Safari (not yet on Home Screen) -->
+  <div id="install-hint" class="install-hint" hidden>
+    Add Pip to your Home Screen: tap <b>Share</b> <span class="share-ico">⬆︎</span> → <b>Add to Home Screen</b>
+    <button id="install-close" class="icon-btn small" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

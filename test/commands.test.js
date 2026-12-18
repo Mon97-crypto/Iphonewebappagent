@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parse, splitRecipient, urls, parseDuration, sendTarget } from '../public/js/commands.js';
+
+const contacts = [
+  { name: 'Mom', phone: '+1 (555) 010-2030', nicknames: ['mommy', 'mother'] },
+  { name: 'Sam Lee', phone: '5550001111', email: 'sam@example.com' },
+];
+
+test('opens apps in every word order', () => {
+  for (const s of ['Insta open', 'open insta', 'Hey Pip, could you please open Instagram for me?', 'instagram', 'launch the insta app', 'insta now'])
+    assert.deepEqual([s, parse(s).type, parse(s).app], [s, 'open', 'instagram']);
+  assert.equal(parse('open youtube').app, 'youtube');
+  assert.equal(parse('open spotify').app, 'spotify');
+  assert.equal(parse('open settings').app, 'settings');
+  assert.equal(parse('open notaninstalledthing').app, null);
+});
+
+test('opens websites', () => {
+  assert.deepEqual(parse('open google dot com').url, 'https://google.com');
+});
+
+test('texting with and without "saying"', () => {
+  const a = parse("text mom saying I'm running late");
+  assert.equal(a.type, 'message'); assert.equal(a.to, 'mom'); assert.equal(a.body, "I'm running late");
+  const b = parse("text mom i'm running late");
+  assert.equal(b.needsSplit, true);
+  const s = splitRecipient(b.to, contacts);
+  assert.equal(s.contact.name, 'Mom'); assert.equal(s.body, "i'm running late");
+  const c = splitRecipient('sam lee see you soon', contacts);
+  assert.equal(c.contact.name, 'Sam Lee'); assert.equal(c.body, 'see you soon');
+});
+
+test('whatsapp', () => {
+  const a = parse('whatsapp sam saying on my way');
+  assert.equal(a.via, 'whatsapp'); assert.equal(a.to, 'sam'); assert.equal(a.body, 'on my way');
+  assert.equal(urls.whatsapp('+1 555 000 1111', 'hi there'), 'https://wa.me/15550001111?text=hi%20there');
+});
+
+test('dictation, rewrite and send pad', () => {
+  assert.deepEqual([parse('type hello world').type, parse('type hello world').text], ['dictate', 'hello world']);
+  assert.equal(parse('start typing').type, 'dictate');
+  assert.equal(parse('make it funnier').style, 'funnier');
+  assert.equal(parse('translate it to spanish').style, 'translated to spanish');
+  const s = parse('send it to mom on whatsapp');
+  assert.equal(s.type, 'sendPad'); assert.equal(s.to, 'mom'); assert.equal(s.via, 'whatsapp');
+  assert.equal(parse('send it').type, 'sendPad');
+  assert.equal(parse('copy that').type, 'copy');
+  assert.match(sendTarget('whatsapp', null, 'yo'), /^whatsapp:\/\/send\?text=yo$/);
+  assert.match(sendTarget(null, contacts[0], 'hey'), /^sms:\+15550102030&body=hey$/);
+});
+
+test('calls, navigation, music, search', () => {
+  assert.deepEqual([parse('call mom').type, parse('call mom').to], ['call', 'mom']);
+  assert.equal(parse('facetime sam').video, true);
+  assert.equal(parse('take me to the airport').place, 'the airport');
+  assert.equal(parse('coffee near me').type, 'mapsearch');
+  assert.deepEqual([parse('play drake on spotify').query, parse('play drake on spotify').via], ['drake', 'spotify']);
+  const y = parse('search youtube for cat videos');
+  assert.deepEqual([y.where, y.query], ['youtube', 'cat videos']);
+  assert.equal(parse('how tall is mount everest').where, 'google');
+  assert.match(urls.search('youtube', 'cats').primary, /^youtube:\/\/results\?search_query=cats$/);
+});
+
+test('timers, reminders, notes', () => {
+  assert.equal(parseDuration('5 minutes'), 300);
+  assert.equal(parseDuration('an hour and 30 minutes'), 5400);
+  assert.equal(parseDuration('half an hour'), 1800);
+  assert.equal(parse('set a timer for ten minutes').seconds, 600);
+  assert.equal(parse('5 minute timer').seconds, 300);
+  const r = parse('remind me in 20 minutes to take the pizza out');
+  assert.deepEqual([r.type, r.seconds, r.label], ['timer', 1200, 'take the pizza out']);
+  assert.equal(parse('note parking spot b12').text, 'parking spot b12');
+  assert.equal(parse('add eggs to my shopping list').text, 'eggs');
+});
+
+test('shortcuts bridge and toggles', () => {
+  assert.deepEqual([parse('run morning shortcut').type, parse('run morning shortcut').name], ['shortcut', 'morning']);
+  const f = parse('turn on the flashlight');
+  assert.deepEqual([f.type, f.input], ['shortcut', 'flashlight on']);
+  assert.equal(parse('turn wifi off').input, 'wifi off');
+  assert.equal(urls.shortcut('Pip Bridge', 'flashlight on'), 'shortcuts://run-shortcut?name=Pip%20Bridge&input=text&text=flashlight%20on');
+});
+
+test('teaching custom phrases', () => {
+  const t = parse('when I say bedtime then turn on do not disturb');
+  assert.deepEqual([t.type, t.phrase, t.action], ['teach', 'bedtime', 'turn on do not disturb']);
+  const c = parse('bedtime', { customCommands: [{ phrase: 'bedtime', action: 'turn on do not disturb' }] });
+  assert.deepEqual([c.type, c.then], ['custom', 'turn on do not disturb']);
+});
+
+test('custom wake name and unknown fallthrough', () => {
+  assert.equal(parse('hey mochi open tiktok', { wakeName: 'mochi' }).app, 'tiktok');
+  assert.equal(parse('plan a birthday party for my sister next saturday').type, 'unknown');
+  assert.equal(parse('stop').type, 'stop');
+});
+
+test('message bodies keep their casing and punctuation', () => {
+  assert.equal(parse("Text Mom saying I'm on my way!").body, "I'm on my way!");
+  assert.equal(parse('Type Hello there, Sam. See you at 5?').text, 'Hello there, Sam. See you at 5?');
+  assert.equal(parse('stop typing').type, 'stop');
+});

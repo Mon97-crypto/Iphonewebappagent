@@ -1,0 +1,724 @@
+import { parse, splitRecipient, findContact, urls, sendTarget, restoreCase, APPS } from './commands.js';
+
+// ===========================================================================
+// Storage
+// ===========================================================================
+const KEY = 'pip.v1';
+const defaults = {
+  consent: false,
+  name: 'Pip',
+  skin: 'peach',
+  voice: true,
+  wake: false,
+  autoOpen: true,
+  bridge: false,
+  lang: navigator.language && /^(en|es|fr|de|hi|pt|it|ja)/.test(navigator.language) ? navigator.language : 'en-US',
+  contacts: [],
+  custom: [],
+  notes: [],
+  pro: null, // { token, exp }
+};
+const store = {
+  s: { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') },
+  save() { localStorage.setItem(KEY, JSON.stringify(this.s)); },
+  set(patch) { Object.assign(this.s, patch); this.save(); },
+};
+const S = () => store.s;
+const isPro = () => !!(S().pro && S().pro.exp * 1000 > Date.now());
+const FREE_CUSTOM = 3;
+
+// ===========================================================================
+// DOM helpers
+// ===========================================================================
+const $ = (sel) => document.querySelector(sel);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  kids.flat().forEach((k) => n.append(k));
+  return n;
+};
+const pip = $('#pip');
+const bubble = $('#bubble');
+const transcriptEl = $('#transcript');
+const handoffEl = $('#handoff');
+const padEl = $('#pad');
+const padText = $('#pad-text');
+
+let moodTimer;
+function mood(state, ms) {
+  clearTimeout(moodTimer);
+  pip.dataset.state = state;
+  if (ms) moodTimer = setTimeout(() => (pip.dataset.state = listener.active ? 'listening' : 'idle'), ms);
+}
+function say(text, { speak = true, state = 'happy' } = {}) {
+  bubble.textContent = text;
+  bubble.style.animation = 'none';
+  void bubble.offsetWidth;
+  bubble.style.animation = '';
+  if (speak && S().voice && 'speechSynthesis' in window) talk(text);
+  else mood(state, 1400);
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 2200);
+}
+
+// ===========================================================================
+// Voice out (cute, slightly higher pitch). Pauses the mic so Pip doesn't hear itself.
+// ===========================================================================
+let voices = [];
+const loadVoices = () => (voices = speechSynthesis.getVoices());
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice() {
+  const lang = S().lang.slice(0, 2);
+  const pref = ['Samantha', 'Karen', 'Moira', 'Tessa', 'Flo', 'Shelley', 'Sandy'];
+  return (
+    voices.find((v) => v.lang.startsWith(lang) && pref.some((p) => v.name.includes(p))) ||
+    voices.find((v) => v.lang.startsWith(lang)) ||
+    null
+  );
+}
+function talk(text) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ''));
+  const v = pickVoice();
+  if (v) u.voice = v;
+  u.lang = S().lang;
+  u.pitch = 1.45;
+  u.rate = 1.05;
+  const resume = listener.active;
+  if (resume) listener.pause();
+  u.onstart = () => mood('talking');
+  u.onend = u.onerror = () => {
+    mood('happy', 700);
+    if (resume) setTimeout(() => listener.resume(), 250);
+  };
+  speechSynthesis.speak(u);
+}
+
+// ===========================================================================
+// Ears: the iPhone's built-in speech recognition (webkitSpeechRecognition)
+// ===========================================================================
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const listener = {
+  rec: null,
+  active: false, // user wants to listen (tap session or hands-free)
+  handsFree: false,
+  paused: false,
+  dictating: false,
+  padBase: '',
+  start({ handsFree = false } = {}) {
+    if (!SR) {
+      say('My ears need Safari on iOS 14.5 or newer. You can type, or use the 🎤 on your keyboard!', { speak: false, state: 'confused' });
+      $('#type-input').focus();
+      return;
+    }
+    this.handsFree = handsFree;
+    this.active = true;
+    this.paused = false;
+    this._spawn();
+    mood('listening');
+  },
+  _spawn() {
+    try { this.rec?.abort(); } catch {}
+    const rec = new SR();
+    rec.lang = S().lang;
+    rec.interimResults = true;
+    rec.continuous = this.handsFree || this.dictating;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    rec.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) finalText += r[0].transcript;
+        else interim += r[0].transcript;
+      }
+      const shown = (finalText + interim).trim();
+      if (this.dictating) {
+        padText.value = (this.padBase + ' ' + shown).trim();
+        transcriptEl.textContent = '✍️ listening…';
+        // Spoken control words inside dictation
+        const tail = shown.toLowerCase();
+        if (/\b(stop typing|done typing|that's it|end dictation)$/.test(tail)) {
+          padText.value = padText.value.replace(/\s*(stop typing|done typing|that's it|end dictation)\.?$/i, '').trim();
+          this.stopDictation();
+          return;
+        }
+        if (e.results[e.results.length - 1].isFinal) {
+          this.padBase = padText.value;
+          finalText = '';
+        }
+      } else {
+        transcriptEl.textContent = shown ? `“${shown}”` : '';
+        if (finalText.trim() && this.handsFree) {
+          const said = finalText.trim();
+          finalText = '';
+          heard(said);
+        }
+      }
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        this.active = false;
+        mood('confused');
+        say("I can't hear you. Allow the microphone in Settings → Safari → Microphone 🙏", { speak: false, state: 'confused' });
+        setHandsFreeUI(false);
+      }
+    };
+    rec.onend = () => {
+      if (!this.handsFree && !this.dictating && finalText.trim()) heard(finalText.trim());
+      finalText = '';
+      if (this.active && !this.paused && (this.handsFree || this.dictating) && document.visibilityState === 'visible') {
+        setTimeout(() => this.active && !this.paused && this._spawn(), 150);
+      } else if (!this.handsFree && !this.dictating) {
+        this.active = false;
+        if (pip.dataset.state === 'listening') mood('idle');
+      }
+    };
+    this.rec = rec;
+    try { rec.start(); } catch {}
+  },
+  stop() {
+    this.active = false;
+    this.handsFree = false;
+    this.dictating = false;
+    try { this.rec?.stop(); } catch {}
+    mood('idle');
+  },
+  pause() { this.paused = true; try { this.rec?.abort(); } catch {} },
+  resume() { if (this.active) { this.paused = false; this._spawn(); mood('listening'); } },
+  startDictation(initial = '') {
+    openPad();
+    this.padBase = (padText.value + ' ' + initial).trim();
+    padText.value = this.padBase;
+    this.dictating = true;
+    if (!this.active) this.start({ handsFree: this.handsFree });
+    else this._spawn();
+    say('Go ahead, I’m typing! Say “stop typing” when you’re done.', { speak: false, state: 'listening' });
+    mood('listening');
+  },
+  stopDictation() {
+    this.dictating = false;
+    transcriptEl.textContent = '';
+    if (this.handsFree) this._spawn();
+    else this.stop();
+    say(isPro() ? 'Got it! Say “make it funny” or “send it to mom”.' : 'Got it! Say “send it to mom” or “copy it”.', { speak: false });
+  },
+};
+
+// Hands-free survives app switching: when you come back, Pip listens again.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && listener.active && (listener.handsFree || listener.dictating)) listener._spawn();
+});
+
+// ===========================================================================
+// Handling what was heard
+// ===========================================================================
+function heard(text) {
+  const raw = text.trim();
+  if (!raw) return;
+  const wake = S().name.toLowerCase();
+  if (listener.handsFree && S().wake) {
+    const re = new RegExp(`\\b(hey |hi |ok |okay )?${wake}\\b`, 'i');
+    if (!re.test(raw)) return; // ignore chatter without the wake word
+  }
+  transcriptEl.textContent = `“${raw}”`;
+  run(parse(raw, { wakeName: wake, customCommands: S().custom }), raw);
+}
+
+const JOKES = [
+  "Why did the phone wear glasses? It lost its contacts!",
+  "I'd tell you a UDP joke, but you might not get it.",
+  "What do you call a sleeping seed? A nap-ple!",
+  "Why was the smartphone so calm? It had great inner peace… and full battery.",
+  "I asked my charger for advice. It said: stay positive!",
+];
+const LOVE = ['Aww, you’re my favorite human 💛', 'Hehe, stop it, I’m blushing!', 'Happy to help, always!', 'You’re pretty cute yourself ✨'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+async function run(a, raw = '') {
+  handoffEl.hidden = true;
+  handoffEl.replaceChildren();
+  switch (a.type) {
+    case 'empty': return;
+    case 'stop':
+      speechSynthesis?.cancel();
+      if (listener.dictating) return listener.stopDictation();
+      listener.stop(); setHandsFreeUI(false);
+      return say('Okay, napping! Tap me when you need me 😴', { state: 'sleepy' });
+    case 'help':
+      return say('Try: “insta open”, “type…”, “text mom saying hi”, “play lofi”, “set a timer for 5 minutes”, or teach me: “when I say bedtime then…”');
+
+    case 'open': {
+      if (!a.app) return think(raw, `I don't know an app called “${a.name}” yet.`);
+      const u = urls.open(a.app);
+      return launch(u.primary, `Opening ${u.name}!`, `Open ${u.name}`, u.fallback);
+    }
+    case 'url': return launch(a.url, 'Opening it!', 'Open website');
+
+    case 'dictate':
+      return listener.startDictation(a.text);
+    case 'copy':
+      if (!padText.value.trim()) return say('The pad is empty. Say “type” first!');
+      await copy(padText.value);
+      return say('Copied! Paste it anywhere 📋');
+    case 'clear':
+      padText.value = ''; listener.padBase = '';
+      return say('All clean ✨');
+    case 'share': return sharePad();
+    case 'readback':
+      return say(padText.value.trim() || 'The pad is empty!');
+    case 'rewrite':
+      return magic(a.style);
+    case 'sendPad': {
+      if (!padText.value.trim()) return say('Nothing to send yet. Say “type” and talk!');
+      const c = a.to ? findContact(a.to, S().contacts) : null;
+      if (a.to && !c && !/whats|x|twitter|telegram/.test(a.via || '')) return say(`Who's ${a.to}? Add them in Settings → People.`, { state: 'confused' });
+      const href = sendTarget(a.via, c, padText.value.trim());
+      await copy(padText.value);
+      return launch(href, `Sending${c ? ' to ' + c.name : ''}!`, `Send${c ? ' to ' + c.name : ''}`);
+    }
+
+    case 'message': {
+      let to = a.to, body = a.body, contact;
+      if (a.needsSplit) { ({ contact, to, body } = splitRecipient(a.to, S().contacts)); body = restoreCase(body, raw); }
+      else contact = findContact(to, S().contacts);
+      if (!contact) return say(`Who's ${to}? Add them in Settings → People and I'll remember 💛`, { state: 'confused' });
+      if (!body && padText.value.trim()) body = padText.value.trim();
+      const href = a.via === 'whatsapp' ? urls.whatsapp(contact.phone, body) : urls.sms(contact.phone, body);
+      if (body) { openPad(); padText.value = body; }
+      return launch(href, body ? `Message for ${contact.name} is ready. Just hit send!` : `Opening a chat with ${contact.name}`, `Send to ${contact.name}`);
+    }
+    case 'email': {
+      const contact = findContact(a.to, S().contacts);
+      const to = contact?.email || (/@/.test(a.to) ? a.to.replace(/\s+at\s+/, '@').replace(/\s/g, '') : '');
+      const body = a.body || padText.value.trim();
+      return launch(urls.email(to, '', body), `Email${contact ? ' to ' + contact.name : ''} is ready!`, 'Open Mail');
+    }
+    case 'call': {
+      const c = findContact(a.to, S().contacts);
+      const num = c?.phone || (/\d{3}/.test(a.to) ? a.to : '');
+      if (!num) return say(`I don't have a number for ${a.to}. Add them in Settings → People!`, { state: 'confused' });
+      return launch(urls.call(num, a.video), `${a.video ? 'FaceTiming' : 'Calling'} ${c?.name || num}!`, `${a.video ? 'FaceTime' : 'Call'} ${c?.name || num}`);
+    }
+    case 'navigate':
+      return launch(urls.navigate(a.place, a.mode), a.place === 'home' ? 'Heading home! 🏡' : `Let's go to ${a.place}! 🗺️`, 'Start directions');
+    case 'mapsearch':
+      return launch(urls.mapsearch(a.query), `Finding ${a.query} nearby`, 'Show on map');
+    case 'play': {
+      const u = urls.play(a.query, a.via);
+      return launch(u.primary, `Let's play ${a.query}! 🎶`, `Play ${a.query}`, u.fallback);
+    }
+    case 'search': {
+      const u = urls.search(a.where, a.query);
+      if (a.where === 'google' && isPro() && !/^(google|search|look up)/.test(a.text_ || '')) return think(raw); // Pro answers questions out loud
+      return launch(u.primary, `Searching for ${a.query} 🔎`, 'Show results', u.fallback);
+    }
+    case 'timer': return startTimer(a.seconds, a.label);
+    case 'reminder':
+      if (S().bridge) return launch(urls.shortcut('Pip Bridge', `reminder ${a.text}`), 'Reminder saved!', 'Save reminder');
+      addNote(`⏰ ${a.text}`);
+      return say('Saved in my notes! (Set up Pip Bridge in Settings to use Reminders)');
+    case 'note':
+      addNote(a.list ? `🛒 ${a.text}` : a.text);
+      return say(a.list ? `Added ${a.text} to your list!` : 'Noted! 📝');
+    case 'shownotes': {
+      const n = S().notes.slice(-3).map((x) => x.text).join(' · ');
+      return say(n ? `Latest notes: ${n}` : 'No notes yet!');
+    }
+    case 'shortcut': {
+      if (a.name === 'Pip Bridge' && !S().bridge) {
+        return say(`To ${a.friendly}, I need my Pip Bridge shortcut. It takes 1 minute: Settings → Superpowers.`, { state: 'confused' });
+      }
+      return launch(urls.shortcut(a.name, a.input), a.friendly ? `Okay, ${a.friendly}!` : `Running ${a.name}!`, `Run ${a.name}`);
+    }
+    case 'teach': {
+      if (!isPro() && S().custom.length >= FREE_CUSTOM) return upsell(`I can learn ${FREE_CUSTOM} phrases for free. Pro lets me learn unlimited!`);
+      const test = parse(a.action, { customCommands: [] });
+      if (test.type === 'unknown' && !isPro()) return say(`Hmm, I don't know how to “${a.action}” yet.`, { state: 'confused' });
+      const custom = S().custom.filter((c) => c.phrase !== a.phrase).concat({ phrase: a.phrase, action: a.action });
+      store.set({ custom });
+      renderLists();
+      return say(`Learned it! When you say “${a.phrase}”, I'll ${a.action} 🌱`);
+    }
+    case 'custom':
+      return run(parse(a.then, { wakeName: S().name.toLowerCase(), customCommands: [] }), a.then);
+
+    case 'joke': return say(pick(JOKES));
+    case 'coin': return say(Math.random() < 0.5 ? 'Heads! 🪙' : 'Tails! 🪙');
+    case 'dice': return say(`You rolled a ${1 + Math.floor(Math.random() * a.sides)}! 🎲`);
+    case 'time': return say(`It's ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
+    case 'date': return say(`Today is ${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`);
+    case 'affection': return say(pick(LOVE));
+
+    case 'unknown':
+    default:
+      return think(raw);
+  }
+}
+
+// ===========================================================================
+// Opening other apps. iOS may block a jump that isn't from a tap, so a big
+// "tap to open" button always appears too.
+// ===========================================================================
+function launch(href, message, label, fallback) {
+  say(message);
+  const btn = el('a', { className: 'btn primary', href, textContent: `${label} →` });
+  btn.addEventListener('click', () => leaveSoon(fallback));
+  handoffEl.replaceChildren(btn);
+  if (fallback) handoffEl.append(el('a', { className: 'btn', href: fallback, target: '_blank', rel: 'noopener', textContent: 'Not installed? Open on the web' }));
+  handoffEl.hidden = false;
+  if (S().autoOpen) {
+    setTimeout(() => {
+      leaveSoon(fallback);
+      window.location.href = href;
+    }, S().voice ? 650 : 200);
+  }
+}
+function leaveSoon() {
+  mood('happy', 1200);
+}
+
+// ===========================================================================
+// Pro AI: understand anything + Magic Rewrite
+// ===========================================================================
+async function brain(payload) {
+  const r = await fetch('/api/brain', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${S().pro?.token || ''}` },
+    body: JSON.stringify(payload),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { store.set({ pro: null }); applyPro(); throw new Error('pro_required'); }
+  if (!r.ok) throw new Error(data.error || 'Something went wrong');
+  return data;
+}
+
+async function think(raw, freeMsg) {
+  if (!isPro()) {
+    return upsell(freeMsg ? `${freeMsg} With Pro I understand anything you say!` : "I didn't get that one 🙈 Say “help”, or get Pro and I'll understand anything!");
+  }
+  mood('thinking');
+  bubble.textContent = 'Hmm, let me think…';
+  try {
+    const out = await brain({
+      mode: 'command',
+      text: raw,
+      contacts: S().contacts.map((c) => c.name),
+      pad: padText.value.trim() || undefined,
+    });
+    if (out.pad_text) { openPad(); padText.value = out.pad_text; listener.padBase = out.pad_text; }
+    if (out.command) {
+      const a = parse(out.command, { customCommands: [] });
+      if (a.type !== 'unknown') { if (out.reply) bubble.textContent = out.reply; return run(a, out.command); }
+    }
+    say(out.reply || 'Done!');
+  } catch (e) {
+    if (e.message !== 'pro_required') say(e.message, { speak: false, state: 'confused' });
+  }
+}
+
+async function magic(style) {
+  const text = padText.value.trim();
+  if (!text) return say('Say “type” and talk first, then I’ll sprinkle magic ✨');
+  if (!isPro()) return upsell('Magic Rewrite is a Pro superpower ✨');
+  mood('thinking');
+  bubble.textContent = `✨ Making it ${style.replace(/,.*/, '')}…`;
+  try {
+    const out = await brain({ mode: 'rewrite', text, style });
+    padText.value = out.text;
+    listener.padBase = out.text;
+    say('Ta-da! ✨ Say “send it to…” or “copy it”.');
+  } catch (e) {
+    if (e.message !== 'pro_required') say(e.message, { speak: false, state: 'confused' });
+  }
+}
+
+function upsell(msg) {
+  say(msg, { state: 'confused' });
+  const b = el('button', { className: 'btn primary', textContent: '⭐ Try Pip Pro: $2/month' });
+  b.onclick = () => openSettings(true);
+  handoffEl.replaceChildren(b);
+  handoffEl.hidden = false;
+}
+
+// ===========================================================================
+// Pad helpers
+// ===========================================================================
+function openPad() { padEl.hidden = false; }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    padText.select(); document.execCommand?.('copy'); return false;
+  }
+}
+async function sharePad() {
+  const text = padText.value.trim();
+  if (!text) return say('Nothing to share yet!');
+  if (navigator.share) {
+    try { await navigator.share({ text }); } catch {}
+  } else { await copy(text); toast('Copied!'); }
+}
+$('#pad-close').onclick = () => { padEl.hidden = true; if (listener.dictating) listener.stopDictation(); };
+$('#magic-row').addEventListener('click', (e) => { const s = e.target.closest('button')?.dataset.style; if (s) magic(s); });
+$('.send-row').addEventListener('click', async (e) => {
+  const kind = e.target.closest('button')?.dataset.send;
+  if (!kind) return;
+  const text = padText.value.trim();
+  if (!text) return toast('The pad is empty');
+  if (kind === 'copy') { await copy(text); return toast('Copied 📋'); }
+  if (kind === 'share') return sharePad();
+  await copy(text);
+  const href = kind === 'sms' ? urls.sms('', text) : kind === 'whatsapp' ? urls.whatsappShare(text) : kind === 'mail' ? urls.email('', '', text) : urls.tweet(text);
+  window.location.href = href;
+});
+
+// ===========================================================================
+// Timers (run while Pip is open; a chime + notification when done)
+// ===========================================================================
+let audioCtx;
+function chime() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1175, 1568, 1175, 1568].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime + i * 0.18);
+      g.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + i * 0.18 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + i * 0.18 + 0.3);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + i * 0.18); o.stop(audioCtx.currentTime + i * 0.18 + 0.32);
+    });
+  } catch {}
+}
+function fmt(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h}h ${m}m` : m ? `${m} min${s ? ` ${s}s` : ''}` : `${s} seconds`;
+}
+function startTimer(seconds, label) {
+  const end = Date.now() + seconds * 1000;
+  say(`${label === 'Timer' ? 'Timer' : `Reminder “${label}”`} set for ${fmt(seconds)} ⏰ Keep me open and I'll ring!`);
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  const tick = setInterval(() => {
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    if (left > 0) return;
+    clearInterval(tick);
+    chime();
+    say(label === 'Timer' ? "Ding ding! Time's up! ⏰" : `Hey! Time to ${label} ⏰`);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      navigator.serviceWorker?.ready.then((r) => r.showNotification(`${S().name} ⏰`, { body: label === 'Timer' ? "Time's up!" : label, icon: '/icons/icon-192.png' })).catch(() => {});
+    }
+  }, 500);
+}
+
+// ===========================================================================
+// Notes / lists
+// ===========================================================================
+function addNote(text) {
+  store.set({ notes: [...S().notes, { text, at: Date.now() }].slice(-200) });
+  renderLists();
+}
+
+// ===========================================================================
+// Settings
+// ===========================================================================
+const dlg = $('#settings');
+function openSettings(scrollToPro = false) {
+  $('#set-name').value = S().name;
+  $('#set-voice').checked = S().voice;
+  $('#set-wake').checked = S().wake;
+  $('#set-auto').checked = S().autoOpen;
+  $('#set-bridge').checked = S().bridge;
+  $('#set-lang').value = S().lang;
+  renderLists();
+  dlg.showModal();
+  if (scrollToPro) $('#pro-card').scrollIntoView({ block: 'start' });
+}
+$('#btn-settings').onclick = () => openSettings();
+$('#set-name').onchange = (e) => {
+  const name = e.target.value.trim().replace(/[^\p{L}\p{N} ]/gu, '') || 'Pip';
+  store.set({ name }); applyName();
+};
+$('#set-voice').onchange = (e) => store.set({ voice: e.target.checked });
+$('#set-wake').onchange = (e) => store.set({ wake: e.target.checked });
+$('#set-auto').onchange = (e) => store.set({ autoOpen: e.target.checked });
+$('#set-bridge').onchange = (e) => store.set({ bridge: e.target.checked });
+$('#set-lang').onchange = (e) => { store.set({ lang: e.target.value }); if (listener.active) listener._spawn(); };
+$('#skins').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-skin]');
+  if (!b) return;
+  if (b.classList.contains('pro') && !isPro()) { toast('That color is a Pro perk 🎨'); return; }
+  store.set({ skin: b.dataset.skin }); applySkin();
+});
+$('#c-add').onclick = () => {
+  const name = $('#c-name').value.trim();
+  const phone = $('#c-phone').value.trim();
+  if (!name || (!phone && !$('#c-email').value.trim())) return toast('Add a name and a phone or email');
+  const nicknames = $('#c-nick').value.split(',').map((s) => s.trim()).filter(Boolean);
+  const contacts = S().contacts.filter((c) => c.name.toLowerCase() !== name.toLowerCase());
+  contacts.push({ name, phone, email: $('#c-email').value.trim(), nicknames });
+  store.set({ contacts });
+  ['#c-name', '#c-phone', '#c-email', '#c-nick'].forEach((s) => ($(s).value = ''));
+  renderLists();
+  toast(`${name} added 💛`);
+};
+$('#btn-wipe').onclick = () => {
+  if (!confirm('Erase all of Pip’s data on this phone? (This won’t cancel a subscription.)')) return;
+  localStorage.removeItem(KEY);
+  location.reload();
+};
+
+function listItem(title, sub, onDelete) {
+  const del = el('button', { type: 'button', textContent: '✕', ariaLabel: 'Delete' });
+  del.onclick = onDelete;
+  return el('div', { className: 'item' }, el('div', {}, title, sub ? el('small', { textContent: sub }) : ''), del);
+}
+function renderLists() {
+  $('#contact-list').replaceChildren(...S().contacts.map((c, i) =>
+    listItem(c.name, [c.phone, c.email, c.nicknames?.length ? `aka ${c.nicknames.join(', ')}` : ''].filter(Boolean).join(' · '), () => {
+      store.set({ contacts: S().contacts.filter((_, j) => j !== i) }); renderLists();
+    })));
+  $('#custom-list').replaceChildren(...(S().custom.length ? S().custom.map((c, i) =>
+    listItem(`“${c.phrase}”`, `→ ${c.action}`, () => { store.set({ custom: S().custom.filter((_, j) => j !== i) }); renderLists(); }))
+    : [el('p', { className: 'tiny', textContent: 'Nothing taught yet.' })]));
+  $('#notes-list').replaceChildren(...(S().notes.length ? S().notes.slice().reverse().slice(0, 30).map((n) =>
+    listItem(n.text, new Date(n.at).toLocaleString(), () => { store.set({ notes: S().notes.filter((x) => x.at !== n.at) }); renderLists(); }))
+    : [el('p', { className: 'tiny', textContent: 'Say “note …” to save one.' })]));
+}
+
+// ===========================================================================
+// Pro: Stripe Checkout + signed pass (no accounts, no passwords)
+// ===========================================================================
+async function api(path, body, auth = false) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${S().pro?.token}` } : {}) },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'Something went wrong');
+  return data;
+}
+$('#btn-upgrade').onclick = async () => {
+  try { const { url } = await api('/api/checkout'); location.href = url; } catch (e) { toast(e.message); }
+};
+$('#btn-code').onclick = async () => {
+  try {
+    const p = await api('/api/verify', { code: $('#code-input').value });
+    store.set({ pro: p }); applyPro(); toast('Welcome to Pro! ✨'); say('Yay! I just got smarter ✨');
+  } catch (e) { toast(e.message); }
+};
+$('#btn-manage').onclick = async () => {
+  try { const { url } = await api('/api/portal', {}, true); location.href = url; } catch (e) { toast(e.message); }
+};
+function applyPro() {
+  const pro = isPro();
+  document.body.classList.toggle('is-pro', pro);
+  $('#pro-badge').hidden = !pro;
+  $('#pro-actions').hidden = pro;
+  $('#pro-active').hidden = !pro;
+  if (pro) { handoffEl.hidden = true; handoffEl.replaceChildren(); }
+  if (!pro && S().skin !== 'peach') { store.set({ skin: 'peach' }); applySkin(); }
+}
+async function checkProOnLoad() {
+  const params = new URLSearchParams(location.search);
+  const sid = params.get('session_id');
+  if (sid) {
+    history.replaceState({}, '', '/');
+    try {
+      const p = await api('/api/verify', { session_id: sid });
+      store.set({ pro: p }); applyPro();
+      say("Yay, you're Pro! I can understand anything now ✨");
+    } catch (e) { toast(e.message); }
+  } else if (params.get('checkout') === 'cancelled') {
+    history.replaceState({}, '', '/');
+  }
+  // Refresh the pass when it's within 5 days of expiring
+  const p = S().pro;
+  if (p && p.exp * 1000 - Date.now() < 5 * 86400e3) {
+    try { store.set({ pro: await api('/api/verify', { token: p.token }) }); } catch { if (p.exp * 1000 < Date.now()) store.set({ pro: null }); }
+    applyPro();
+  }
+}
+
+// ===========================================================================
+// Look & feel
+// ===========================================================================
+function applySkin() {
+  document.body.dataset.skin = S().skin;
+  document.querySelectorAll('.skin').forEach((b) => b.setAttribute('aria-current', String(b.dataset.skin === S().skin)));
+  const meta = document.querySelector('meta[name=theme-color]');
+  meta.content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#fff4ec';
+}
+function applyName() {
+  document.querySelectorAll('.buddy-name').forEach((n) => (n.textContent = S().name));
+  pip.setAttribute('aria-label', `Talk to ${S().name}`);
+}
+function setHandsFreeUI(on) { $('#btn-handsfree').setAttribute('aria-pressed', String(on)); }
+
+// ===========================================================================
+// Wiring
+// ===========================================================================
+pip.addEventListener('click', () => {
+  audioCtx ||= (window.AudioContext || window.webkitAudioContext) && new (window.AudioContext || window.webkitAudioContext)();
+  if (listener.dictating) return listener.stopDictation();
+  if (listener.active && !listener.handsFree) return listener.stop();
+  if (listener.handsFree) { mood('happy', 800); return say(S().wake ? `I'm listening for “hey ${S().name}”!` : "I'm all ears!", { speak: false }); }
+  speechSynthesis?.cancel();
+  transcriptEl.textContent = '';
+  listener.start();
+  bubble.textContent = 'I’m listening…';
+});
+$('#btn-handsfree').onclick = () => {
+  if (listener.handsFree) { listener.stop(); setHandsFreeUI(false); return say('Hands-free off. Tap me to talk.', { speak: false }); }
+  listener.start({ handsFree: true });
+  setHandsFreeUI(listener.active);
+  if (listener.active) say(S().wake ? `Hands-free on! Say “hey ${S().name}, …”` : 'Hands-free on! Just talk to me 🎧', { speak: false, state: 'listening' });
+};
+$('#type-form').onsubmit = (e) => {
+  e.preventDefault();
+  const v = $('#type-input').value.trim();
+  if (!v) return;
+  $('#type-input').value = '';
+  $('#type-input').blur();
+  transcriptEl.textContent = `“${v}”`;
+  run(parse(v, { wakeName: S().name.toLowerCase(), customCommands: S().custom }), v);
+};
+$('#hints').addEventListener('click', (e) => {
+  const t = e.target.closest('button')?.textContent;
+  if (t) { $('#type-input').value = t; $('#type-input').focus(); }
+});
+
+// Consent gate
+$('#consent-check').onchange = (e) => ($('#consent-go').disabled = !e.target.checked);
+$('#consent-go').onclick = async () => {
+  store.set({ consent: true });
+  try {
+    // Ask for the mic once up front so the iOS prompt appears now, in context.
+    const stream = await navigator.mediaDevices?.getUserMedia({ audio: true });
+    stream?.getTracks().forEach((t) => t.stop());
+  } catch {}
+  showApp();
+  say(`Yay! I'm ${S().name}. Tap me and say “insta open” 🌱`);
+};
+
+function showApp() {
+  $('#consent').hidden = true;
+  $('#app').hidden = false;
+  const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (ios && !standalone && !localStorage.getItem('pip.installHint')) $('#install-hint').hidden = false;
+}
+$('#install-close').onclick = () => { $('#install-hint').hidden = true; localStorage.setItem('pip.installHint', '1'); };
+
+// Boot
+applySkin();
+applyName();
+applyPro();
+if (S().consent) showApp(); else $('#consent').hidden = false;
+checkProOnLoad();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+window.__pip = { run, parse, store, APPS }; // handy for debugging in Safari Web Inspector

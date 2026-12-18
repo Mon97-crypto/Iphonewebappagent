@@ -1,0 +1,111 @@
+// POST /api/brain  (Pro only, Bearer pass)
+//   { mode: "command", text, contacts: [names], apps: [names], pad }
+//      -> { reply, command, pad_text }   understand anything, answer questions
+//   { mode: "rewrite", text, style }
+//      -> { text }                        Magic Rewrite of the dictation pad
+import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { verify, bearer, json } from './_lib/token.js';
+
+const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT || 300);
+const client = new Anthropic(); // reads ANTHROPIC_API_KEY
+
+// Best-effort per-pass daily cap (per warm instance). Swap for Vercel KV/Upstash when you scale.
+const usage = new Map();
+function overLimit(id) {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `${day}:${id}`;
+  const n = (usage.get(key) || 0) + 1;
+  usage.set(key, n);
+  if (usage.size > 5000) usage.clear();
+  return n > DAILY_LIMIT;
+}
+
+const COMMAND_SYSTEM = `You are Pip, a tiny, warm, playful voice buddy living on the user's iPhone.
+The user spoke a request that the on-device parser did not understand. Turn it into ONE command Pip can run, and/or a short spoken reply.
+
+Commands Pip understands (use these exact shapes, lowercase, fill in the blanks):
+- open <app>                         e.g. "open instagram"
+- text <contact> saying <message>    (iMessage/SMS)
+- whatsapp <contact> saying <message>
+- email <contact> saying <message>
+- call <contact> | facetime <contact>
+- navigate to <place> | <thing> near me
+- play <song/artist/playlist> on <spotify|apple music|youtube>
+- search <youtube|google|amazon|reddit|tiktok|spotify|maps> for <query>
+- set a timer for <duration> | remind me in <duration> to <thing>
+- note <text> | add <item> to my list
+- type <text>                        (put text in the dictation pad)
+- turn <on|off> <thing>              (runs the user's "Pip Bridge" Apple Shortcut: flashlight, wifi, bluetooth, do not disturb, lights...)
+- run <name> shortcut
+
+Rules:
+- If the request is a question you can answer from general knowledge, put a friendly answer (max 2 short sentences, spoken aloud) in "reply" and set "command" to null.
+- If the user wants something written (a caption, a message, a reply), write it in "pad_text" and, if they named a destination, also give the matching command (e.g. "whatsapp sam saying <the text>").
+- Use only contact names from the provided list when you can; otherwise use the name they said.
+- Never invent phone numbers. Never claim you did something you can't do; Pip can't read other apps or the screen.
+- "reply" is always set: a short, cute, upbeat confirmation (under 12 words) or the answer.`;
+
+const CommandOut = z.object({
+  reply: z.string(),
+  command: z.string().nullable(),
+  pad_text: z.string().nullable(),
+});
+
+const RewriteOut = z.object({ text: z.string() });
+
+async function ask(system, user, schema) {
+  const msg = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 2000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: betaZodOutputFormat(schema) },
+    system,
+    messages: [{ role: 'user', content: user }],
+  });
+  if (msg.stop_reason === 'refusal') return null;
+  return msg.parsed_output;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
+  const pass = verify(bearer(req));
+  if (!pass) return json(res, 401, { error: 'pro_required' });
+  if (overLimit(pass.sub || pass.exp)) return json(res, 429, { error: "Pip needs a nap — daily AI limit reached. Back tomorrow!" });
+
+  const body = req.body || {};
+  const text = String(body.text || '').slice(0, 4000);
+  if (!text.trim()) return json(res, 400, { error: 'Say something first' });
+
+  try {
+    if (body.mode === 'rewrite') {
+      const style = String(body.style || 'polished').slice(0, 200);
+      const out = await ask(
+        'You rewrite short texts a user dictated by voice. Keep their meaning and voice, fix dictation mistakes and punctuation, and apply the requested style. Return only the rewritten text in "text" — no quotes, no commentary. Emojis are fine only if the style invites them.',
+        `Style: ${style}\n\nText:\n${text}`,
+        RewriteOut,
+      );
+      if (!out) return json(res, 422, { error: "Pip can't rewrite that one." });
+      return json(res, 200, out);
+    }
+
+    const contacts = (Array.isArray(body.contacts) ? body.contacts : []).slice(0, 100).map((c) => String(c).slice(0, 40));
+    const user = [
+      `Request: ${text}`,
+      contacts.length ? `Contacts: ${contacts.join(', ')}` : 'Contacts: (none saved)',
+      body.pad ? `Dictation pad currently holds: ${String(body.pad).slice(0, 1500)}` : '',
+      `Local time: ${new Date().toISOString()}`,
+    ].filter(Boolean).join('\n');
+    const out = await ask(COMMAND_SYSTEM, user, CommandOut);
+    if (!out) return json(res, 200, { reply: "Hmm, I can't help with that one.", command: null, pad_text: null });
+    return json(res, 200, out);
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) return json(res, 429, { error: 'Pip is a bit busy — try again in a moment.' });
+    if (e instanceof Anthropic.AuthenticationError) return json(res, 503, { error: 'AI is not configured yet' });
+    if (e instanceof Anthropic.APIError) return json(res, 502, { error: 'Pip lost its train of thought. Try again?' });
+    return json(res, 500, { error: 'Something went wrong' });
+  }
+}
