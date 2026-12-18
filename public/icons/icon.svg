@@ -1,18 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7d6"/><stop offset="1" stop-color="#ffd0b5"/></linearGradient>
-    <radialGradient id="b" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffd6b8"/><stop offset="1" stop-color="#ff9a66"/></radialGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <g transform="translate(56 66) scale(2)">
-    <path d="M100 38 C 98 26, 102 18, 108 12" stroke="#4d9c5d" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <path d="M108 14 C 122 4, 138 8, 140 18 C 128 26, 114 24, 108 14 Z" fill="#7ccf8a"/>
-    <path d="M102 20 C 90 8, 74 10, 72 20 C 82 28, 96 28, 102 20 Z" fill="#7ccf8a" opacity=".85"/>
-    <path d="M100 36 C 150 36, 176 76, 176 118 C 176 158, 144 180, 100 180 C 56 180, 24 158, 24 118 C 24 76, 50 36, 100 36 Z" fill="url(#b)"/>
-    <ellipse cx="72" cy="70" rx="16" ry="9" fill="#fff" opacity=".35" transform="rotate(-25 72 70)"/>
-    <ellipse cx="74" cy="112" rx="10" ry="13" fill="#2b2136"/><circle cx="78" cy="106" r="4" fill="#fff"/>
-    <ellipse cx="126" cy="112" rx="10" ry="13" fill="#2b2136"/><circle cx="130" cy="106" r="4" fill="#fff"/>
-    <ellipse cx="56" cy="134" rx="11" ry="7" fill="#ff7f8f" opacity=".7"/><ellipse cx="144" cy="134" rx="11" ry="7" fill="#ff7f8f" opacity=".7"/>
-    <path d="M90 136 Q100 146 110 136" stroke="#2b2136" stroke-width="4" fill="none" stroke-linecap="round"/>
-  </g>
+      <radialGradient id="fur-g" cx="40%" cy="28%" r="78%"><stop offset="0%" stop-color="#fde7ed" /><stop offset="65%" stop-color="#f6c2cf" /><stop offset="100%" stop-color="#e39bb0" /></radialGradient>
+      <!-- Fur: noise pushes the outline into soft tufts, then sprinkles light hairs on top -->
+      <filter id="fuzz" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.3 -.78" result="hairs" />
+        <feComposite in="hairs" in2="d" operator="in" result="h" />
+        <feMerge><feMergeNode in="d" /><feMergeNode in="h" /></feMerge>
+      </filter>
+      <filter id="fuzz-s" x="-25%" y="-25%" width="150%" height="150%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  <defs><pattern id="gh" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#fbe1e7"/><rect width="32" height="64" fill="#ffffff6b"/><rect width="64" height="32" fill="#ffffff6b"/><rect x="32" width="32" height="64" fill="#f3a9be38"/></pattern></defs>
+  <rect width="512" height="512" fill="url(#gh)"/>
+  <g transform="translate(46 58) scale(2.1)">
+            <g class="body">
+              <ellipse class="shadow" cx="100" cy="196" rx="54" ry="6" fill="#4b2a35" opacity=".12" />
+              <g class="arm arm-l"><ellipse cx="33" cy="132" rx="12" ry="18" fill="#f6c2cf" filter="url(#fuzz-s)" transform="rotate(22 33 132)" /></g>
+              <g class="arm arm-r"><ellipse cx="167" cy="132" rx="12" ry="18" fill="#f6c2cf" filter="url(#fuzz-s)" transform="rotate(-22 167 132)" /></g>
+              <g filter="url(#fuzz)">
+                <ellipse cx="60" cy="46" rx="18" ry="19" fill="#f6c2cf" />
+                <ellipse cx="140" cy="46" rx="18" ry="19" fill="#f6c2cf" />
+                <ellipse cx="74" cy="189" rx="19" ry="10" fill="#e39bb0" />
+                <ellipse cx="126" cy="189" rx="19" ry="10" fill="#e39bb0" />
+                <path d="M100 34 C 146 34 168 66 170 108 C 172 146 176 170 160 182 C 142 196 58 196 40 182 C 24 170 28 146 30 108 C 32 66 54 34 100 34 Z" fill="url(#fur-g)" />
+              </g>
+              <ellipse cx="60" cy="49" rx="8" ry="9" fill="#ef8daa" opacity=".8" />
+              <ellipse cx="140" cy="49" rx="8" ry="9" fill="#ef8daa" opacity=".8" />
+              <ellipse class="belly" cx="100" cy="156" rx="36" ry="27" fill="#fff4f6" filter="url(#fuzz-s)" opacity=".9" />
+              <path class="curl" d="M97 38 C 88 26, 98 14, 108 20 C 114 24, 108 31, 102 27" stroke="#e39bb0" stroke-width="5" fill="none" stroke-linecap="round" />
+              <ellipse cx="78" cy="64" rx="15" ry="7" fill="#fff" opacity=".35" transform="rotate(-22 78 64)" />
+              
+              <g class="face">
+                <g class="eyes">
+                  <g class="eye eye-l"><ellipse cx="80" cy="100" rx="8.5" ry="10.5" fill="#3b2230" /><circle cx="83.5" cy="96" r="3.3" fill="#fff" /><circle cx="77.5" cy="104.5" r="1.5" fill="#fff" /></g>
+                  <g class="eye eye-r"><ellipse cx="120" cy="100" rx="8.5" ry="10.5" fill="#3b2230" /><circle cx="123.5" cy="96" r="3.3" fill="#fff" /><circle cx="117.5" cy="104.5" r="1.5" fill="#fff" /></g>
+                  
+                  
+                  
+                </g>
+                <g class="cheeks"><ellipse cx="65" cy="116" rx="10" ry="6" fill="#ff8fae" opacity=".7" /><ellipse cx="135" cy="116" rx="10" ry="6" fill="#ff8fae" opacity=".7" /></g>
+                
+                
+                <ellipse class="nose" cx="100" cy="109" rx="3.4" ry="2.5" fill="#3b2230" />
+                <path class="mouth" d="M93 115 Q96.5 120 100 115.5 Q103.5 120 107 115" stroke="#3b2230" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+                
+                
+                
+                
+                
+              </g>
+            </g>
+            </g>
 </svg>

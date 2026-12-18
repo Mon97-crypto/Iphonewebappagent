@@ -3,44 +3,53 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <title>Pip — your tiny voice buddy</title>
-  <meta name="description" content="Pip is a cute, hands-free voice buddy for iPhone. Say “insta open”, dictate texts, and let Pip polish and send them." />
-  <meta name="theme-color" content="#ffe3ec" />
+  <title>Babes — your tiny voice buddy</title>
+  <meta name="description" content="Babes is a cute, hands-free voice buddy for iPhone. Say “insta open”, dictate texts, and let Babes polish and send them." />
+  <meta name="theme-color" content="#fbe1e7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Pip" />
+  <meta name="apple-mobile-web-app-title" content="Babes" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-  <link rel="preload" href="/fonts/sniglet-800.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/gluten.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/babes.css" />
 </head>
 <body data-skin="peach">
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="fur-g" cx="40%" cy="28%" r="78%"><stop offset="0%" stop-color="var(--fur-light)" /><stop offset="65%" stop-color="var(--fur)" /><stop offset="100%" stop-color="var(--fur-deep)" /></radialGradient>
+      <!-- Fur: noise pushes the outline into soft tufts, then sprinkles light hairs on top -->
+      <filter id="fuzz" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.3 -.78" result="hairs" />
+        <feComposite in="hairs" in2="d" operator="in" result="h" />
+        <feMerge><feMergeNode in="d" /><feMergeNode in="h" /></feMerge>
+      </filter>
+      <filter id="fuzz-s" x="-25%" y="-25%" width="150%" height="150%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <!-- ============ Consent / onboarding ============ -->
   <section id="consent" class="screen" hidden>
-    <div class="consent-card">
-      <svg class="mini-pip" viewBox="0 0 200 200" aria-hidden="true">
-        <path d="M100 40 C 98 28, 102 20, 108 14" stroke="#4fa865" stroke-width="5" fill="none" stroke-linecap="round" />
-        <path d="M108 16 C 122 6, 138 10, 140 20 C 128 28, 114 26, 108 16 Z" fill="#8ad98a" />
-        <g class="mini-wave"><ellipse cx="174" cy="112" rx="13" ry="17" fill="var(--pip)" stroke="#fff" stroke-width="5" transform="rotate(-35 174 112)" /></g>
-        <path d="M100 38 C 150 38, 176 78, 176 120 C 176 160, 144 182, 100 182 C 56 182, 24 160, 24 120 C 24 78, 50 38, 100 38 Z" fill="var(--pip)" stroke="#fff" stroke-width="6" />
-        <ellipse cx="70" cy="68" rx="17" ry="9" fill="#fff" opacity=".55" transform="rotate(-28 70 68)" />
-        <ellipse cx="74" cy="112" rx="12" ry="15" fill="#3a1f3d" /><circle cx="79" cy="105" r="5" fill="#fff" />
-        <ellipse cx="126" cy="112" rx="12" ry="15" fill="#3a1f3d" /><circle cx="131" cy="105" r="5" fill="#fff" />
-        <ellipse cx="54" cy="136" rx="12" ry="7.5" fill="var(--blush)" opacity=".75" /><ellipse cx="146" cy="136" rx="12" ry="7.5" fill="var(--blush)" opacity=".75" />
-        <path d="M88 135 Q94 143 100 136 Q106 143 112 135" stroke="#3a1f3d" stroke-width="3.6" fill="none" stroke-linecap="round" />
-      </svg>
-      <h1>Hi, I'm <span class="buddy-name">Pip</span>!</h1>
+    <div class="consent-card pinked">
+      <svg class="mini-pip" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      <h1>Hi, I'm <span class="buddy-name">Babes</span>!</h1>
       <p class="lead">Your tiny voice buddy. Say <b>“insta open”</b> and I'll open it. Say <b>“type…”</b> and I'll write it down, tidy it up and send it wherever you want.</p>
       <ul class="promises">
         <li><span>🎙️</span><div><b>I only listen when you let me.</b> When you tap my button, or turn on hands-free mode.</div></li>
         <li><span>📱</span><div><b>Your iPhone's own speech recognition</b> turns your voice into text. I never record or keep audio.</div></li>
         <li><span>🔒</span><div><b>Your contacts and notes stay on this phone.</b> Only Pro's AI features send the words of a request to my AI helper.</div></li>
       </ul>
-      <label class="check"><input type="checkbox" id="consent-check" /> <span>I agree that Pip can use my microphone and speech recognition while the app is open.</span></label>
+      <label class="check"><input type="checkbox" id="consent-feel" checked /> <span>Let me feel it when you tap me hard (uses the motion sensor; your iPhone will ask). Optional.</span></label>
+      <label class="check"><input type="checkbox" id="consent-check" /> <span>I agree that Babes can use my microphone and speech recognition while the app is open.</span></label>
       <button id="consent-go" class="btn primary big" disabled>Let's be friends ✨</button>
-      <p class="tiny">You can turn the mic off any time in Settings → Safari → Microphone, and erase everything in Pip's settings.</p>
+      <p class="tiny">You can turn the mic off any time in Settings → Safari → Microphone, and erase everything in Babes' settings.</p>
     </div>
   </section>
 
@@ -56,49 +65,72 @@
 
     <section class="stage">
       <div id="bubble" class="bubble" aria-live="polite">Tap me and say something!</div>
-      <button id="pip" class="pip" data-state="idle" aria-label="Talk to Pip">
+      <button id="pip" class="pip" data-state="idle" aria-label="Talk to Babes">
         <svg viewBox="0 0 200 200" aria-hidden="true">
-          <defs>
-            <radialGradient id="body-g" cx="38%" cy="30%" r="75%">
-              <stop offset="0%" stop-color="var(--pip-light)" />
-              <stop offset="70%" stop-color="var(--pip)" />
-              <stop offset="100%" stop-color="var(--pip-deep)" />
-            </radialGradient>
-          </defs>
           <g class="mirror">
             <g class="body">
-              <ellipse class="shadow" cx="100" cy="188" rx="50" ry="7" fill="var(--ink)" opacity=".1" />
-              <g class="leaf">
-                <path d="M100 40 C 98 28, 102 20, 108 14" stroke="var(--edge)" stroke-width="10" fill="none" stroke-linecap="round" />
-                <path d="M108 16 C 122 6, 138 10, 140 20 C 128 28, 114 26, 108 16 Z M102 22 C 90 10, 74 12, 72 22 C 82 30, 96 30, 102 22 Z" fill="var(--edge)" stroke="var(--edge)" stroke-width="7" stroke-linejoin="round" />
-                <path d="M100 40 C 98 28, 102 20, 108 14" stroke="var(--leaf-dark)" stroke-width="4" fill="none" stroke-linecap="round" />
-                <path d="M108 16 C 122 6, 138 10, 140 20 C 128 28, 114 26, 108 16 Z" fill="var(--leaf)" />
-                <path d="M102 22 C 90 10, 74 12, 72 22 C 82 30, 96 30, 102 22 Z" fill="var(--leaf)" opacity=".85" />
+              <ellipse class="shadow" cx="100" cy="196" rx="54" ry="6" fill="var(--ink)" opacity=".12" />
+              <g class="arm arm-l"><ellipse cx="33" cy="132" rx="12" ry="18" fill="var(--fur)" filter="url(#fuzz-s)" transform="rotate(22 33 132)" /></g>
+              <g class="arm arm-r"><ellipse cx="167" cy="132" rx="12" ry="18" fill="var(--fur)" filter="url(#fuzz-s)" transform="rotate(-22 167 132)" /></g>
+              <g filter="url(#fuzz)">
+                <ellipse cx="60" cy="46" rx="18" ry="19" fill="var(--fur)" />
+                <ellipse cx="140" cy="46" rx="18" ry="19" fill="var(--fur)" />
+                <ellipse cx="74" cy="189" rx="19" ry="10" fill="var(--fur-deep)" />
+                <ellipse cx="126" cy="189" rx="19" ry="10" fill="var(--fur-deep)" />
+                <path d="M100 34 C 146 34 168 66 170 108 C 172 146 176 170 160 182 C 142 196 58 196 40 182 C 24 170 28 146 30 108 C 32 66 54 34 100 34 Z" fill="url(#fur-g)" />
               </g>
-              <path d="M100 38 C 150 38, 176 78, 176 120 C 176 160, 144 182, 100 182 C 56 182, 24 160, 24 120 C 24 78, 50 38, 100 38 Z" fill="url(#body-g)" stroke="var(--edge)" stroke-width="6" />
-              <ellipse cx="70" cy="68" rx="17" ry="9" fill="#fff" opacity=".55" transform="rotate(-28 70 68)" />
-              <circle cx="92" cy="56" r="4" fill="#fff" opacity=".6" />
-              <g class="eyes">
-                <g class="eye eye-l"><ellipse cx="74" cy="112" rx="12" ry="15" fill="#3a1f3d" /><circle cx="79" cy="105" r="5" fill="#fff" /><circle cx="70" cy="119" r="2.2" fill="#fff" /></g>
-                <g class="eye eye-r"><ellipse cx="126" cy="112" rx="12" ry="15" fill="#3a1f3d" /><circle cx="131" cy="105" r="5" fill="#fff" /><circle cx="122" cy="119" r="2.2" fill="#fff" /></g>
-                <g class="happy-eyes"><path d="M63 115 Q74 99 85 115" stroke="#3a1f3d" stroke-width="5.5" fill="none" stroke-linecap="round" /><path d="M115 115 Q126 99 137 115" stroke="#3a1f3d" stroke-width="5.5" fill="none" stroke-linecap="round" /></g>
+              <ellipse cx="60" cy="49" rx="8" ry="9" fill="var(--inner)" opacity=".8" />
+              <ellipse cx="140" cy="49" rx="8" ry="9" fill="var(--inner)" opacity=".8" />
+              <ellipse class="belly" cx="100" cy="156" rx="36" ry="27" fill="var(--belly)" filter="url(#fuzz-s)" opacity=".9" />
+              <path class="curl" d="M97 38 C 88 26, 98 14, 108 20 C 114 24, 108 31, 102 27" stroke="var(--fur-deep)" stroke-width="5" fill="none" stroke-linecap="round" />
+              <ellipse cx="78" cy="64" rx="15" ry="7" fill="#fff" opacity=".35" transform="rotate(-22 78 64)" />
+              <g class="arm-front" fill="var(--fur)" filter="url(#fuzz-s)"><ellipse cx="86" cy="142" rx="11" ry="9" transform="rotate(-20 86 142)" /><ellipse cx="114" cy="142" rx="11" ry="9" transform="rotate(20 114 142)" /></g>
+              <g class="face">
+                <g class="eyes">
+                  <g class="eye eye-l"><ellipse cx="80" cy="100" rx="8.5" ry="10.5" fill="#3b2230" /><circle cx="83.5" cy="96" r="3.3" fill="#fff" /><circle cx="77.5" cy="104.5" r="1.5" fill="#fff" /></g>
+                  <g class="eye eye-r"><ellipse cx="120" cy="100" rx="8.5" ry="10.5" fill="#3b2230" /><circle cx="123.5" cy="96" r="3.3" fill="#fff" /><circle cx="117.5" cy="104.5" r="1.5" fill="#fff" /></g>
+                  <g class="alt happy-eyes" stroke="#3b2230" stroke-width="4.5" fill="none" stroke-linecap="round"><path d="M71 103 Q80 91 89 103" /><path d="M111 103 Q120 91 129 103" /></g>
+                  <g class="alt squeeze-eyes" stroke="#3b2230" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M73 93 L86 100 L73 107" /><path d="M127 93 L114 100 L127 107" /></g>
+                  <g class="alt closed-eyes" stroke="#3b2230" stroke-width="4.5" fill="none" stroke-linecap="round"><path d="M72 99 Q80 107 88 99" /><path d="M112 99 Q120 107 128 99" /></g>
+                </g>
+                <g class="cheeks"><ellipse cx="65" cy="116" rx="10" ry="6" fill="var(--blush)" opacity=".7" /><ellipse cx="135" cy="116" rx="10" ry="6" fill="var(--blush)" opacity=".7" /></g>
+                <ellipse class="alt slapmark" cx="65" cy="116" rx="15" ry="11" fill="#ff4f73" />
+                <path class="alt tear" d="M129 108 C 133 114, 135 118, 131 121 C 127 123, 124 119, 126 115 Z" fill="#8fd6ff" stroke="#fff" stroke-width="1.5" />
+                <ellipse class="nose" cx="100" cy="109" rx="3.4" ry="2.5" fill="#3b2230" />
+                <path class="mouth" d="M93 115 Q96.5 120 100 115.5 Q103.5 120 107 115" stroke="#3b2230" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+                <g class="alt mouth-open"><ellipse cx="100" cy="119" rx="6" ry="5.5" fill="#3b2230" /><ellipse cx="100" cy="122" rx="3.6" ry="2.3" fill="#ff8aa8" /></g>
+                <g class="alt mouth-laugh"><path d="M87 114 Q100 136 113 114 Z" fill="#3b2230" stroke="#3b2230" stroke-width="2" stroke-linejoin="round" /><ellipse cx="100" cy="125" rx="6" ry="3.5" fill="#ff8aa8" /></g>
+                <path class="alt mouth-smile" d="M86 113 Q100 130 114 113" stroke="#3b2230" stroke-width="3.6" fill="none" stroke-linecap="round" />
+                <path class="alt mouth-pout" d="M93 121 Q100 114 107 121" stroke="#3b2230" stroke-width="3.4" fill="none" stroke-linecap="round" />
+                <path class="alt mouth-kiss" d="M98 113 Q104 116 99.5 118.5 Q104 121 98 124" stroke="#3b2230" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
               </g>
-              <g class="cheeks"><ellipse cx="54" cy="136" rx="12" ry="7.5" fill="var(--blush)" opacity=".75" /><ellipse cx="146" cy="136" rx="12" ry="7.5" fill="var(--blush)" opacity=".75" /><circle cx="50" cy="134" r="2" fill="#fff" opacity=".8" /><circle cx="142" cy="134" r="2" fill="#fff" opacity=".8" /></g>
-              <g class="arm arm-l"><ellipse cx="30" cy="138" rx="12" ry="15" fill="var(--pip)" stroke="var(--edge)" stroke-width="4.5" transform="rotate(30 30 138)" /></g>
-              <g class="arm arm-r"><ellipse cx="170" cy="138" rx="12" ry="15" fill="var(--pip)" stroke="var(--edge)" stroke-width="4.5" transform="rotate(-30 170 138)" /></g>
-              <path class="mouth" d="M88 135 Q94 143 100 136 Q106 143 112 135" stroke="#3a1f3d" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-              <g class="mouth-open"><ellipse cx="100" cy="141" rx="9" ry="8" fill="#3a1f3d" /><ellipse cx="100" cy="145" rx="5.5" ry="3.5" fill="#ff7d9c" /></g>
             </g>
-            <g class="sparkles" fill="var(--sparkle)" stroke="var(--edge)" stroke-width="2.5" stroke-linejoin="round">
-              <path class="sp sp1" d="M22 42 C 23.92 53.2, 26.8 56.08, 38 58 C 26.8 59.92, 23.92 62.8, 22 74 C 20.08 62.8, 17.2 59.92, 6 58 C 17.2 56.08, 20.08 53.2, 22 42 Z" />
-              <path class="sp sp2" d="M-2 94 C -0.8 101.0, 1.0 102.8, 8 104 C 1.0 105.2, -0.8 107.0, -2 114 C -3.2 107.0, -5.0 105.2, -12 104 C -5.0 102.8, -3.2 101.0, -2 94 Z" />
-              <path class="sp sp3" d="M58 -3 C 59.32 4.7, 61.3 6.68, 69 8 C 61.3 9.32, 59.32 11.3, 58 19 C 56.68 11.3, 54.7 9.32, 47 8 C 54.7 6.68, 56.68 4.7, 58 -3 Z" />
+            <g class="fx">
+              <g fill="var(--sparkle)" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"><path class="sp sp1" d="M22 45 C 23.8 55.5, 26.5 58.2, 37 60 C 26.5 61.8, 23.8 64.5, 22 75 C 20.2 64.5, 17.5 61.8, 7 60 C 17.5 58.2, 20.2 55.5, 22 45 Z" /><path class="sp sp2" d="M2 95 C 3.08 101.3, 4.699999999999999 102.92, 11 104 C 4.699999999999999 105.08, 3.08 106.7, 2 113 C 0.9199999999999999 106.7, -0.6999999999999997 105.08, -7 104 C -0.6999999999999997 102.92, 0.9199999999999999 101.3, 2 95 Z" /><path class="sp sp3" d="M54 0 C 55.2 7.0, 57.0 8.8, 64 10 C 57.0 11.2, 55.2 13.0, 54 20 C 52.8 13.0, 51.0 11.2, 44 10 C 51.0 8.8, 52.8 7.0, 54 0 Z" /></g>
+              <g fill="var(--heart)" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"><path class="heart h1" d="M52 67.9 C 38.8 59.1, 45.4 49.2, 52 55.8 C 58.6 49.2, 65.2 59.1, 52 67.9 Z" /><path class="heart h2" d="M150 51.2 C 140.4 44.8, 145.2 37.6, 150 42.4 C 154.8 37.6, 159.6 44.8, 150 51.2 Z" /><path class="heart h3" d="M28 98.3 C 19.6 92.7, 23.8 86.4, 28 90.6 C 32.2 86.4, 36.4 92.7, 28 98.3 Z" /></g>
+              <g class="dizzy" fill="#ffd84d" stroke="#fff" stroke-width="2"><path class="dz dz1" d="M70 18 C 70.96 23.6, 72.4 25.04, 78 26 C 72.4 26.96, 70.96 28.4, 70 34 C 69.04 28.4, 67.6 26.96, 62 26 C 67.6 25.04, 69.04 23.6, 70 18 Z" /><path class="dz dz2" d="M100 9 C 100.84 13.9, 102.1 15.16, 107 16 C 102.1 16.84, 100.84 18.1, 100 23 C 99.16 18.1, 97.9 16.84, 93 16 C 97.9 15.16, 99.16 13.9, 100 9 Z" /><path class="dz dz3" d="M130 18 C 130.96 23.6, 132.4 25.04, 138 26 C 132.4 26.96, 130.96 28.4, 130 34 C 129.04 28.4, 127.6 26.96, 122 26 C 127.6 25.04, 129.04 23.6, 130 18 Z" /></g>
+              <g class="lines" stroke="var(--fur-deep)" stroke-width="4" stroke-linecap="round" fill="none"><path d="M18 70 l-10 -6 M14 86 l-12 0 M18 102 l-10 6" /><path d="M182 70 l10 -6 M186 86 l12 0 M182 102 l10 6" /></g>
+              <g class="zzz" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path class="z z1" d="M40 40 h12 l-12 12 h12" /><path class="z z2" d="M22 18 h9 l-9 9 h9" /></g>
             </g>
           </g>
         </svg>
         <span class="ring"></span>
       </button>
-      <p class="peek-hint" id="peek-hint">Pip is hiding at the edge 👀<br />Tap it to talk, or drag it around.</p>
+      <div id="paws" class="paws" aria-hidden="true">
+        <svg viewBox="0 0 40 90"><g filter="url(#fuzz-s)" fill="var(--fur-light)" stroke="var(--fur-deep)" stroke-width="2.5"><ellipse class="paw p1" cx="24" cy="20" rx="16" ry="13" /><ellipse class="paw p2" cx="24" cy="68" rx="16" ry="13" /></g>
+          <g stroke="var(--fur-deep)" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M13 14 q4 5 0 10 M20 10 q4 8 0 17" /><path d="M13 62 q4 5 0 10 M20 58 q4 8 0 17" /></g></svg>
+      </div>
+      <p class="peek-hint" id="peek-hint">Psst… Babes is hiding over there 👀<br />Tap to talk. Drag to move.</p>
+      <div class="play" id="play">
+        <p class="play-say">Play with Babes: rub to tickle, double-tap, hold, or tap hard.</p>
+        <div class="play-row">
+          <button type="button" data-react="tickle">🤭 Tickle</button>
+          <button type="button" data-react="smile">🥰 Smile</button>
+          <button type="button" data-react="hug">🫶 Hug</button>
+          <button type="button" data-react="pet">✋ Pat</button>
+          <button type="button" data-react="slap">💥 Bonk</button>
+        </div>
+      </div>
       <p id="transcript" class="transcript" aria-live="polite"></p>
       <div id="handoff" class="handoff" hidden></div>
     </section>
@@ -162,31 +194,31 @@
   </main>
 
   <!-- ============ Settings sheet ============ -->
-  <dialog id="settings" class="sheet">
+  <dialog id="settings" class="sheet pinked">
     <form method="dialog" class="sheet-inner">
       <div class="sheet-head"><h2>Settings</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></div>
 
       <section class="card pro-card" id="free-card" hidden>
-        <h3>Pip is free 💛</h3>
-        <p class="tiny">Everything is included right now: reply helper, Magic Rewrite, translate, “understands anything”, all colors. Smart (AI) requests are limited to a few dozen a day so Pip stays free for everyone.</p>
+        <h3>Babes is free 💛</h3>
+        <p class="tiny">Everything is included right now: reply helper, Magic Rewrite, translate, “understands anything”, all colors. Smart (AI) requests are limited to a few dozen a day so Babes stays free for everyone.</p>
       </section>
 
       <section class="card pro-card" id="pro-card">
-        <h3>Pip Pro <span class="price">$2/month</span></h3>
+        <h3>Babes Pro <span class="price">$2/month</span></h3>
         <ul class="pro-list">
           <li>🧠 <b>Understands anything</b>: “I'm late, tell Sam I'll be 10 minutes” just works</li>
           <li>✨ <b>Magic Rewrite</b>: polish, funnier, formal, shorter, emoji</li>
           <li>🌍 <b>Instant translate</b> of anything you dictate</li>
-          <li>💬 <b>Ask Pip anything</b>: quick spoken answers</li>
+          <li>💬 <b>Ask Babes anything</b>: quick spoken answers</li>
           <li>💌 <b>Reply helper</b>: paste a message, say “reply saying no but nicely”</li>
-          <li>🎨 <b>All Pip colors</b> and unlimited taught phrases</li>
+          <li>🎨 <b>All Babes colors</b> and unlimited taught phrases</li>
         </ul>
         <div id="pro-actions">
           <button type="button" id="btn-upgrade" class="btn primary big">Get Pro, $2/month</button>
           <div class="row"><input id="code-input" placeholder="Have a code?" /><button type="button" id="btn-code" class="btn">Redeem</button></div>
         </div>
         <div id="pro-active" hidden>
-          <p>You're Pro. Thank you for supporting Pip 💛</p>
+          <p>You're Pro. Thank you for supporting Babes 💛</p>
           <button type="button" id="btn-manage" class="btn">Manage subscription</button>
         </div>
       </section>
@@ -203,9 +235,11 @@
             <button type="button" data-skin="midnight" class="skin midnight pro" aria-label="Midnight (Pro)"></button>
           </div>
         </label>
-        <label class="toggle"><input type="checkbox" id="set-peek" /> <span>Peek from the edge of the screen (drag Pip up, down or to the other side)</span></label>
-        <label class="toggle"><input type="checkbox" id="set-voice" /> <span>Pip talks back</span></label>
-        <label class="toggle"><input type="checkbox" id="set-wake" /> <span>Hands-free needs the wake word (“hey <span class="buddy-name">Pip</span>”)</span></label>
+        <label class="toggle"><input type="checkbox" id="set-peek" /> <span>Peek from the edge of the screen (drag Babes up, down or to the other side)</span></label>
+        <label class="toggle"><input type="checkbox" id="set-sounds" /> <span>Babes giggles and squeaks (sounds)</span></label>
+        <label class="toggle"><input type="checkbox" id="set-feel" /> <span>Feel hard taps (uses the motion sensor)</span></label>
+        <label class="toggle"><input type="checkbox" id="set-voice" /> <span>Babes talks back</span></label>
+        <label class="toggle"><input type="checkbox" id="set-wake" /> <span>Hands-free needs the wake word (“hey <span class="buddy-name">Babes</span>”)</span></label>
         <label class="toggle"><input type="checkbox" id="set-auto" /> <span>Open apps right away (no confirm tap)</span></label>
         <label class="field">Language
           <select id="set-lang">
@@ -241,29 +275,29 @@
       </section>
 
       <section class="card">
-        <h3>Superpowers: Pip Bridge</h3>
-        <p class="tiny">Web apps can't flip iPhone switches by themselves, but Apple Shortcuts can. Make one shortcut and Pip can control your flashlight, Wi-Fi, Focus, smart lights and more:</p>
+        <h3>Superpowers: Babes Bridge</h3>
+        <p class="tiny">Web apps can't flip iPhone switches by themselves, but Apple Shortcuts can. Make one shortcut and Babes can control your flashlight, Wi-Fi, Focus, smart lights and more:</p>
         <ol class="tiny steps">
-          <li>Open <b>Shortcuts</b> → <b>+</b> → name it <b>Pip Bridge</b>.</li>
+          <li>Open <b>Shortcuts</b> → <b>+</b> → name it <b>Babes Bridge</b>.</li>
           <li>Add <b>Receive Text input from Share Sheet</b> (if there's no input: <i>Ask For Text</i>).</li>
           <li>Add <b>If Shortcut Input contains “flashlight on”</b> → <b>Set Flashlight On</b>. Repeat for “flashlight off”, “wifi off”, “do not disturb on”, “note …” → <i>Append to Note</i>, “reminder …” → <i>Add New Reminder</i>…</li>
           <li>Then just say <b>“turn on the flashlight”</b>.</li>
         </ol>
-        <label class="toggle"><input type="checkbox" id="set-bridge" /> <span>I made the Pip Bridge shortcut</span></label>
+        <label class="toggle"><input type="checkbox" id="set-bridge" /> <span>I made the Babes Bridge shortcut</span></label>
       </section>
 
       <section class="card">
         <h3>Privacy</h3>
-        <p class="tiny">Speech recognition is your iPhone's own (Apple). Pip never records audio. Pro AI requests send only the words of that request (and the first names of your saved people) to Pip's AI helper, and Pip keeps no copy of them.</p>
+        <p class="tiny">Speech recognition is your iPhone's own (Apple). Babes never records audio. Pro AI requests send only the words of that request (and the first names of your saved people) to Babes' AI helper, and Babes keeps no copy of them.</p>
         <button type="button" id="btn-wipe" class="btn danger">Erase everything on this phone</button>
       </section>
-      <p class="tiny center">Pip v1.0 · made with 💛</p>
+      <p class="tiny center">Babes v1.0 · made with 💛</p>
     </form>
   </dialog>
 
   <!-- Install hint for Safari (not yet on Home Screen) -->
   <div id="install-hint" class="install-hint" hidden>
-    Add Pip to your Home Screen: tap <b>Share</b> <span class="share-ico">⬆︎</span> → <b>Add to Home Screen</b>
+    Add Babes to your Home Screen: tap <b>Share</b> <span class="share-ico">⬆︎</span> → <b>Add to Home Screen</b>
     <button id="install-close" class="icon-btn small" aria-label="Dismiss">✕</button>
   </div>
 

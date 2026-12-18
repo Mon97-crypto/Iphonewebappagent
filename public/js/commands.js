@@ -1,4 +1,4 @@
-// Pip's brain-on-device: turns a spoken phrase into an action.
+// Babes' brain-on-device: turns a spoken phrase into an action.
 // Pure functions only (no DOM), so it runs in the browser and in `node --test`.
 
 // ---------------------------------------------------------------------------
@@ -76,10 +76,12 @@ export function normalize(text) {
     .trim();
 }
 
-// Strip polite filler so "hey pip could you please open insta for me" -> "open insta".
-export function stripFiller(text, wakeName = 'pip') {
+// Strip polite filler so "hey babes could you please open insta for me" -> "open insta".
+export function stripFiller(text, wakeName = 'babes') {
   let t = normalize(text);
-  const wake = new RegExp(`^(hey|hi|okay|ok|yo)?\\s*${wakeName}\\b[ ,]*`, 'i');
+  // "babes" is often heard as "babe" or "babe's": accept those too.
+  const name = String(wakeName).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/s$/, '');
+  const wake = new RegExp(`^(hey|hi|okay|ok|yo)?\\s*${name}(?:'?s)?\\b[ ,]*`, 'iu');
   t = t.replace(wake, '');
   t = t.replace(/^(can you|could you|would you|will you|please|pls|i want to|i wanna|i'd like to|let's|lets)\s+/g, '');
   t = t.replace(/^(please)\s+/g, '');
@@ -135,7 +137,7 @@ export function parseDuration(text) {
 // Each returns an action object or null.
 // ---------------------------------------------------------------------------
 const RULES = [
-  // Custom shortcuts the user taught Pip ("when I say X do Y") are handled in parse().
+  // Custom shortcuts the user taught Babes ("when I say X do Y") are handled in parse().
 
   // Hands-free control
   (t) => (/^(stop|cancel|never ?mind|nevermind|shush|quiet|stop listening|go to sleep|sleep|stop typing|done typing|that's it)$/.test(t) ? { type: 'stop' } : null),
@@ -258,7 +260,7 @@ const RULES = [
     return null;
   },
 
-  // Timers & alarms (in-app, while Pip is open): "set a timer for 5 minutes", "remind me in 10 minutes to ..."
+  // Timers & alarms (in-app, while Babes is open): "set a timer for 5 minutes", "remind me in 10 minutes to ..."
   (t) => {
     let m = t.match(/^(?:set (?:a |an )?)?(?:timer|countdown)(?: for)?\s+(.+)$/) || t.match(/^(.+?)\s+timer$/);
     if (m) {
@@ -292,7 +294,7 @@ const RULES = [
     const toggles = t.match(/^(?:turn|switch) (on|off) (?:the )?(.+)$/) || t.match(/^(?:turn|switch) (?:the )?(.+?) (on|off)$/);
     if (toggles) {
       const [state, thing] = toggles[1] === 'on' || toggles[1] === 'off' ? [toggles[1], toggles[2]] : [toggles[2], toggles[1]];
-      return { type: 'shortcut', name: 'Pip Bridge', input: `${thing} ${state}`, friendly: `turn ${state} ${thing}` };
+      return { type: 'shortcut', name: 'Babes Bridge', input: `${thing} ${state}`, friendly: `turn ${state} ${thing}` };
     }
     return null;
   },
@@ -347,7 +349,7 @@ export function restoreCase(fragment, raw) {
 // ---------------------------------------------------------------------------
 // parse(): the main entry. Returns { type, ... } or { type: 'unknown' }.
 // ---------------------------------------------------------------------------
-export function parse(raw, { wakeName = 'pip', customCommands = [] } = {}) {
+export function parse(raw, { wakeName = 'babes', customCommands = [] } = {}) {
   const t = stripFiller(raw, wakeName);
   if (!t) return { type: 'empty' };
 
@@ -462,6 +464,6 @@ export function sendTarget(via, contact, body) {
   if (/telegram/.test(v)) return urls.telegramShare(body);
   if (/^(x|twitter|tweet)$/.test(v)) return urls.tweet(body);
   if (/mail/.test(v)) return urls.email(contact?.email || '', '', body);
-  if (/notes?/.test(v)) return urls.shortcut('Pip Bridge', `note ${body}`);
+  if (/notes?/.test(v)) return urls.shortcut('Babes Bridge', `note ${body}`);
   return urls.sms(contact?.phone || '', body);
 }

@@ -1,6 +1,6 @@
-// Offline shell for Pip. API calls always go to the network.
-const CACHE = 'pip-v2';
-const SHELL = ['/', '/index.html', '/css/styles.css', '/js/app.js', '/js/commands.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/fonts/sniglet-400.woff2', '/fonts/sniglet-800.woff2'];
+// Offline shell for Babes. API calls always go to the network.
+const CACHE = 'babes-v3';
+const SHELL = ['/', '/index.html', '/css/styles.css', '/js/app.js', '/js/commands.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/fonts/gluten.woff2', '/js/babes.js', '/css/babes.css'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

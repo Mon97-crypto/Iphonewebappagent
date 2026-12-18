@@ -239,7 +239,7 @@ npx ruflo@3.88.0 doctor --fix
 
 **Agent tool** handles execution (agents, files, code, git). **MCP tools** handle coordination (swarm, memory, hooks). **CLI** is the same via Bash.
 
-## This project: Pip (iPhone voice buddy PWA)
+## This project: Babes (iPhone voice buddy PWA)
 
 - Static PWA in `public/` (no build step), Vercel serverless functions in `api/`. See README.md.
 - `public/js/commands.js` is the on-device command parser: pure functions only, no DOM. Every new phrase needs a test in `test/commands.test.js`; run `npm test`.

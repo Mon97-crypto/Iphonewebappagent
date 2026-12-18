@@ -1,4 +1,5 @@
 import { parse, splitRecipient, findContact, urls, sendTarget, restoreCase, APPS } from './commands.js';
+import { initBabes, react, startPeekActs, enableFeel } from './babes.js';
 
 // ===========================================================================
 // Storage
@@ -6,7 +7,9 @@ import { parse, splitRecipient, findContact, urls, sendTarget, restoreCase, APPS
 const KEY = 'pip.v1';
 const defaults = {
   consent: false,
-  name: 'Pip',
+  name: 'Babes',
+  sounds: true,
+  feel: false, // motion sensor allowed, so hard taps can be felt
   skin: 'peach',
   voice: true,
   wake: false,
@@ -27,6 +30,7 @@ const store = {
   save() { localStorage.setItem(KEY, JSON.stringify(this.s)); },
   set(patch) { Object.assign(this.s, patch); this.save(); },
 };
+if (store.s.name === 'Pip') store.set({ name: 'Babes' }); // renamed buddy
 const S = () => store.s;
 const isPro = () => !!(S().pro && S().pro.exp * 1000 > Date.now());
 const FREE_CUSTOM = 3;
@@ -72,7 +76,7 @@ function toast(msg) {
 }
 
 // ===========================================================================
-// Voice out (cute, slightly higher pitch). Pauses the mic so Pip doesn't hear itself.
+// Voice out (cute, slightly higher pitch). Pauses the mic so Babes doesn't hear itself.
 // ===========================================================================
 let voices = [];
 const loadVoices = () => (voices = speechSynthesis.getVoices());
@@ -215,7 +219,7 @@ const listener = {
   },
 };
 
-// Hands-free survives app switching: when you come back, Pip listens again.
+// Hands-free survives app switching: when you come back, Babes listens again.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && listener.active && (listener.handsFree || listener.dictating)) listener._spawn();
 });
@@ -228,12 +232,11 @@ function heard(text) {
   if (!raw) return;
   const wake = S().name.toLowerCase();
   if (listener.handsFree && S().wake) {
-    const re = new RegExp(`\\b(hey |hi |ok |okay )?${wake}\\b`, 'i');
-    if (!re.test(raw)) return; // ignore chatter without the wake word
+    if (!addressed(raw, wake)) return; // ignore chatter without the wake word
   }
   const a = parse(raw, { wakeName: wake, customCommands: S().custom });
   // Hands-free hears everything nearby (TV, other people). Only spend AI credits
-  // on phrases Pip doesn't know when they were clearly meant for Pip.
+  // on phrases Babes doesn't know when they were clearly meant for Babes.
   if (listener.handsFree && !addressed(raw, wake)) {
     const needsAI = a.type === 'unknown' || (a.type === 'search' && a.where === 'google' && isPro() && !/^(google|search|look up)/.test(a.text_ || ''));
     if (needsAI) return;
@@ -241,7 +244,8 @@ function heard(text) {
   transcriptEl.textContent = `“${raw}”`;
   run(a, raw);
 }
-const addressed = (raw, wake) => new RegExp(`\\b(hey |hi |ok |okay )?${wake}\\b`, 'i').test(raw);
+// "babes" is often heard as "babe" or "babe's": accept those too.
+const addressed = (raw, wake) => new RegExp(`\\b${wake.replace(/s$/, '')}(?:'?s)?\\b`, 'iu').test(raw);
 
 const JOKES = [
   "Why did the phone wear glasses? It lost its contacts!",
@@ -342,9 +346,9 @@ async function run(a, raw = '') {
     }
     case 'timer': return startTimer(a.seconds, a.label);
     case 'reminder':
-      if (S().bridge) return launch(urls.shortcut('Pip Bridge', `reminder ${a.text}`), 'Reminder saved!', 'Save reminder');
+      if (S().bridge) return launch(urls.shortcut('Babes Bridge', `reminder ${a.text}`), 'Reminder saved!', 'Save reminder');
       addNote(`⏰ ${a.text}`);
-      return say('Saved in my notes! (Set up Pip Bridge in Settings to use Reminders)');
+      return say('Saved in my notes! (Set up Babes Bridge in Settings to use Reminders)');
     case 'note':
       addNote(a.list ? `🛒 ${a.text}` : a.text);
       return say(a.list ? `Added ${a.text} to your list!` : 'Noted! 📝');
@@ -353,8 +357,8 @@ async function run(a, raw = '') {
       return say(n ? `Latest notes: ${n}` : 'No notes yet!');
     }
     case 'shortcut': {
-      if (a.name === 'Pip Bridge' && !S().bridge) {
-        return say(`To ${a.friendly}, I need my Pip Bridge shortcut. It takes 1 minute: Settings → Superpowers.`, { state: 'confused' });
+      if (a.name === 'Babes Bridge' && !S().bridge) {
+        return say(`To ${a.friendly}, I need my Babes Bridge shortcut. It takes 1 minute: Settings → Superpowers.`, { state: 'confused' });
       }
       return launch(urls.shortcut(a.name, a.input), a.friendly ? `Okay, ${a.friendly}!` : `Running ${a.name}!`, `Run ${a.name}`);
     }
@@ -468,7 +472,7 @@ async function magic(style) {
   }
 }
 
-// Reply helper: paste a message you got, say how to answer, Pip writes it into the pad.
+// Reply helper: paste a message you got, say how to answer, Babes writes it into the pad.
 const incomingEl = $('#incoming');
 const incomingText = $('#incoming-text');
 function openIncoming() { incomingEl.hidden = false; }
@@ -518,7 +522,7 @@ $('#reply-row').addEventListener('click', (e) => {
 function upsell(msg) {
   if (S().freeMode) return say('I need a connection for the smart stuff 🌐 Try again in a moment!', { speak: false, state: 'confused' });
   say(msg, { state: 'confused' });
-  const b = el('button', { className: 'btn primary', textContent: '⭐ Try Pip Pro: $2/month' });
+  const b = el('button', { className: 'btn primary', textContent: '⭐ Try Babes Pro: $2/month' });
   b.onclick = () => openSettings(true);
   handoffEl.replaceChildren(b);
   handoffEl.hidden = false;
@@ -555,7 +559,7 @@ $('.send-row').addEventListener('click', async (e) => {
 });
 
 // ===========================================================================
-// Timers (run while Pip is open; a chime + notification when done)
+// Timers (run while Babes is open; a chime + notification when done)
 // ===========================================================================
 let audioCtx;
 function chime() {
@@ -608,6 +612,8 @@ function openSettings(scrollToPro = false) {
   $('#set-name').value = S().name;
   $('#set-voice').checked = S().voice;
   $('#set-peek').checked = S().peek;
+  $('#set-sounds').checked = S().sounds;
+  $('#set-feel').checked = S().feel;
   $('#set-wake').checked = S().wake;
   $('#set-auto').checked = S().autoOpen;
   $('#set-bridge').checked = S().bridge;
@@ -618,10 +624,12 @@ function openSettings(scrollToPro = false) {
 }
 $('#btn-settings').onclick = () => openSettings();
 $('#set-name').onchange = (e) => {
-  const name = e.target.value.trim().replace(/[^\p{L}\p{N} ]/gu, '') || 'Pip';
+  const name = e.target.value.trim().replace(/[^\p{L}\p{N} ]/gu, '') || 'Babes';
   store.set({ name }); applyName();
 };
 $('#set-voice').onchange = (e) => store.set({ voice: e.target.checked });
+$('#set-sounds').onchange = (e) => store.set({ sounds: e.target.checked });
+$('#set-feel').onchange = async (e) => { const on = e.target.checked && (await enableFeel()); e.target.checked = on; store.set({ feel: on }); if (e.target.checked !== on || (!on && e.target.checked)) toast('Motion access was not allowed'); };
 $('#set-peek').onchange = (e) => { store.set({ peek: e.target.checked }); applyPeek(); };
 $('#set-wake').onchange = (e) => store.set({ wake: e.target.checked });
 $('#set-auto').onchange = (e) => store.set({ autoOpen: e.target.checked });
@@ -646,7 +654,7 @@ $('#c-add').onclick = () => {
   toast(`${name} added 💛`);
 };
 $('#btn-wipe').onclick = () => {
-  if (!confirm('Erase all of Pip’s data on this phone? (This won’t cancel a subscription.)')) return;
+  if (!confirm('Erase all of Babes’ data on this phone? (This won’t cancel a subscription.)')) return;
   localStorage.removeItem(KEY);
   location.reload();
 };
@@ -746,17 +754,17 @@ function applySkin() {
   document.body.dataset.skin = S().skin;
   document.querySelectorAll('.skin').forEach((b) => b.setAttribute('aria-current', String(b.dataset.skin === S().skin)));
   const meta = document.querySelector('meta[name=theme-color]');
-  meta.content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#fff4ec';
+  meta.content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#fbe1e7';
 }
 function applyName() {
   document.querySelectorAll('.buddy-name').forEach((n) => (n.textContent = S().name));
   pip.setAttribute('aria-label', `Talk to ${S().name}`);
 }
 // ===========================================================================
-// Peek widget: Pip hides at the screen edge. Tap = slide out and listen.
+// Peek widget: Babes hides at the screen edge. Tap = slide out and listen.
 // Drag up/down to move it, across the screen to switch sides.
 // ===========================================================================
-let tuckTimer, bubbleTimer, dragged = false;
+let tuckTimer, bubbleTimer;
 function applyPeek() {
   const b = document.body;
   b.classList.toggle('peek', S().peek);
@@ -780,37 +788,39 @@ function flashBubble() {
   bubbleTimer = setTimeout(() => document.body.classList.remove('bubble-on'), 6000);
   if (document.body.classList.contains('peek-open')) scheduleTuck();
 }
-(() => {
-  let start = null;
-  pip.addEventListener('pointerdown', (e) => {
-    if (!S().peek) return;
-    start = { x: e.clientX, y: e.clientY, moved: false };
+// Babes' body: gestures (tap, double tap, hard tap, hold, rub, drag) and reactions.
+const clampY = (y) => Math.round(Math.min(85, Math.max(15, (y / innerHeight) * 100)));
+function play(name) {
+  if (S().peek && name !== 'hug-end') { document.body.classList.add('peek-open'); scheduleTuck(); }
+  react(pip, name, {
+    say: (t) => say(t, { speak: false, state: 'idle' }),
+    sounds: S().sounds,
+    onSulk: (ms) => {
+      if (!S().peek) return;
+      document.body.classList.remove('peek-open');
+      document.body.classList.add('hiding');
+      setTimeout(() => document.body.classList.remove('hiding'), ms);
+    },
   });
-  window.addEventListener('pointermove', (e) => {
-    if (!start) return;
-    if (!start.moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) return;
-    start.moved = true;
-    pip.classList.add('dragging');
-    const y = Math.min(85, Math.max(15, (e.clientY / innerHeight) * 100));
-    document.body.style.setProperty('--peek-y', `${y}%`);
-    const side = e.clientX < innerWidth / 2 ? 'left' : 'right';
-    document.body.classList.toggle('peek-left', side === 'left');
-  });
-  window.addEventListener('pointerup', (e) => {
-    if (!start) return;
-    if (start.moved) {
-      dragged = true;
-      setTimeout(() => (dragged = false), 350);
-      pip.classList.remove('dragging');
-      store.set({
-        peekY: Math.round(Math.min(85, Math.max(15, (e.clientY / innerHeight) * 100))),
-        peekSide: e.clientX < innerWidth / 2 ? 'left' : 'right',
-      });
-    }
-    start = null;
-  });
-})();
-// Keep Pip clear of the pad and the reply card while they're on screen.
+}
+initBabes(pip, {
+  onTap: () => talkTap(),
+  onReact: play,
+  canMove: () => S().peek,
+  onMove: (x, y) => {
+    document.body.style.setProperty('--peek-y', `${clampY(y)}%`);
+    document.body.classList.toggle('peek-left', x < innerWidth / 2);
+  },
+  onMoveEnd: (x, y) => store.set({ peekY: clampY(y), peekSide: x < innerWidth / 2 ? 'left' : 'right' }),
+});
+pip.addEventListener('pointerdown', () => { if (S().feel) enableFeel(); });
+$('#play').addEventListener('click', (e) => { const b = e.target.closest('[data-react]'); if (b) play(b.dataset.react); });
+startPeekActs(() => {
+  const b = document.body.classList;
+  return S().peek && b.contains('peek') && !b.contains('peek-open') && !b.contains('hiding') && !pip.dataset.react && !listener.active;
+});
+$('.mini-pip').innerHTML = pip.querySelector('svg').innerHTML;
+// Keep Babes clear of the pad and the reply card while they're on screen.
 const syncCards = () => document.body.classList.toggle('cards-open', !padEl.hidden || !$('#incoming').hidden);
 new MutationObserver(syncCards).observe(padEl, { attributes: true, attributeFilter: ['hidden'] });
 new MutationObserver(syncCards).observe($('#incoming'), { attributes: true, attributeFilter: ['hidden'] });
@@ -821,8 +831,9 @@ function setHandsFreeUI(on) { $('#btn-handsfree').setAttribute('aria-pressed', S
 // ===========================================================================
 // Wiring
 // ===========================================================================
-pip.addEventListener('click', () => {
-  if (dragged) { dragged = false; return; }
+// Keyboard (Enter/Space) still talks; pointer taps go through the gesture engine.
+pip.addEventListener('click', (e) => { if (e.detail === 0) talkTap(); });
+function talkTap() {
   if (S().peek) { document.body.classList.add('peek-open'); scheduleTuck(); }
   audioCtx ||= (window.AudioContext || window.webkitAudioContext) && new (window.AudioContext || window.webkitAudioContext)();
   if (listener.dictating) return listener.stopDictation();
@@ -832,7 +843,7 @@ pip.addEventListener('click', () => {
   transcriptEl.textContent = '';
   listener.start();
   bubble.textContent = 'I’m listening…';
-});
+}
 $('#btn-handsfree').onclick = () => {
   if (listener.handsFree) { listener.stop(); setHandsFreeUI(false); return say('Hands-free off. Tap me to talk.', { speak: false }); }
   listener.start({ handsFree: true });
@@ -857,13 +868,14 @@ $('#hints').addEventListener('click', (e) => {
 $('#consent-check').onchange = (e) => ($('#consent-go').disabled = !e.target.checked);
 $('#consent-go').onclick = async () => {
   store.set({ consent: true });
+  if ($('#consent-feel').checked) store.set({ feel: await enableFeel() });
   try {
     // Ask for the mic once up front so the iOS prompt appears now, in context.
     const stream = await navigator.mediaDevices?.getUserMedia({ audio: true });
     stream?.getTracks().forEach((t) => t.stop());
   } catch {}
   showApp();
-  say(`Yay! I'm ${S().name}. Tap me and say “insta open” 🌱`);
+  say(`Yay! I'm ${S().name} 💗 Tap me to talk, or rub my tummy…`);
 };
 
 function showApp() {

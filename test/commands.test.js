@@ -8,7 +8,7 @@ const contacts = [
 ];
 
 test('opens apps in every word order', () => {
-  for (const s of ['Insta open', 'open insta', 'Hey Pip, could you please open Instagram for me?', 'instagram', 'launch the insta app', 'insta now'])
+  for (const s of ['Insta open', 'open insta', 'Hey Babes, could you please open Instagram for me?', 'instagram', 'launch the insta app', 'insta now'])
     assert.deepEqual([s, parse(s).type, parse(s).app], [s, 'open', 'instagram']);
   assert.equal(parse('open youtube').app, 'youtube');
   assert.equal(parse('open spotify').app, 'spotify');
@@ -79,7 +79,7 @@ test('shortcuts bridge and toggles', () => {
   const f = parse('turn on the flashlight');
   assert.deepEqual([f.type, f.input], ['shortcut', 'flashlight on']);
   assert.equal(parse('turn wifi off').input, 'wifi off');
-  assert.equal(urls.shortcut('Pip Bridge', 'flashlight on'), 'shortcuts://run-shortcut?name=Pip%20Bridge&input=text&text=flashlight%20on');
+  assert.equal(urls.shortcut('Babes Bridge', 'flashlight on'), 'shortcuts://run-shortcut?name=Babes%20Bridge&input=text&text=flashlight%20on');
 });
 
 test('teaching custom phrases', () => {
@@ -91,6 +91,9 @@ test('teaching custom phrases', () => {
 
 test('custom wake name and unknown fallthrough', () => {
   assert.equal(parse('hey mochi open tiktok', { wakeName: 'mochi' }).app, 'tiktok');
+  // "babes" is often transcribed as "babe" or "babe's"
+  for (const w of ['hey babes open tiktok', 'hey babe open tiktok', "hey babe's, open tiktok", 'Babes, open tiktok'])
+    assert.equal(parse(w, { wakeName: 'babes' }).app, 'tiktok', w);
   assert.equal(parse('plan a birthday party for my sister next saturday').type, 'unknown');
   assert.equal(parse('stop').type, 'stop');
 });
@@ -104,7 +107,7 @@ test('message bodies keep their casing and punctuation', () => {
 test('reply helper', () => {
   const cases = {
     'reply saying no but nicely': 'no but nicely',
-    'Hey Pip, reply saying no but nicely please': 'no but nicely',
+    'Hey Babes, reply saying no but nicely please': 'no but nicely',
     'reply not tonight sorry': 'not tonight sorry',
     'reply to it saying sounds good': 'sounds good',
     'reply to her that i will be late': 'i will be late',
