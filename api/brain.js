@@ -10,8 +10,11 @@ import { z } from 'zod';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { verify, bearer, json } from './_lib/token.js';
 
-const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
-const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT || 300);
+// Cheapest model by default: a $2/month plan can't carry Opus-level costs.
+// Haiku 5.5: $0.10 / $0.50 per million tokens, so a typical Pip request costs ~$0.0001.
+const MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-5-5';
+const IS_HAIKU = MODEL.startsWith('claude-haiku');
+const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT || 100);
 const client = new Anthropic(); // reads ANTHROPIC_API_KEY
 
 // Best-effort per-pass daily cap (per warm instance). Swap for Vercel KV/Upstash when you scale.
@@ -70,17 +73,26 @@ How to write the reply:
 - "No but nicely" (or similar) means a kind, clear decline: say no without hedging into a maybe, and keep it warm.
 - Return only the reply text in "text": no quotes around it, no preamble or explanation, no sign-off unless it would be natural in a text.`;
 
-async function ask(system, user, schema) {
-  const msg = await client.beta.messages.parse({
+async function ask(system, user, schema, maxTokens, mode) {
+  const params = {
     model: MODEL,
-    max_tokens: 2000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    max_tokens: maxTokens, // tight caps: Pip's outputs are a sentence or two
     output_config: { effort: 'low', format: betaZodOutputFormat(schema) },
     system,
     messages: [{ role: 'user', content: user }],
-  });
-  if (msg.stop_reason === 'refusal') return null;
+  };
+  if (IS_HAIKU) {
+    // No thinking tokens: they're billed as output and these tasks don't need them.
+    params.thinking = { type: 'disabled' };
+  } else {
+    // Bigger models can rescue a refusal on a fallback model (Haiku 5.5 has no server-side fallback).
+    params.betas = ['server-side-fallback-2026-07-01'];
+    params.fallbacks = 'default';
+  }
+  const msg = await client.beta.messages.parse(params);
+  // One log line per call so you can watch spend in Vercel → Logs.
+  console.log(JSON.stringify({ ai: mode, model: msg.model, in: msg.usage?.input_tokens, out: msg.usage?.output_tokens }));
+  if (msg.stop_reason === 'refusal' || msg.stop_reason === 'max_tokens') return null;
   return msg.parsed_output;
 }
 
@@ -101,6 +113,8 @@ export default async function handler(req, res) {
         'You rewrite short texts a user dictated by voice. Keep their meaning and voice, fix dictation mistakes and punctuation, and apply the requested style. Return only the rewritten text in "text" — no quotes, no commentary. Emojis are fine only if the style invites them.',
         `Style: ${style}\n\nText:\n${text}`,
         RewriteOut,
+        Math.min(1500, 100 + text.length), // room for translation into wordier scripts
+        'rewrite',
       );
       if (!out) return json(res, 422, { error: "Pip can't rewrite that one." });
       return json(res, 200, out);
@@ -113,6 +127,8 @@ export default async function handler(req, res) {
         REPLY_SYSTEM,
         `<incoming_message>\n${safe}\n</incoming_message>\n\n<user_intent>\n${intent || 'a friendly, natural reply'}\n</user_intent>`,
         RewriteOut,
+        300,
+        'reply',
       );
       if (!out) return json(res, 422, { error: "Pip can't write that reply." });
       return json(res, 200, out);
@@ -122,10 +138,10 @@ export default async function handler(req, res) {
     const user = [
       `Request: ${text}`,
       contacts.length ? `Contacts: ${contacts.join(', ')}` : 'Contacts: (none saved)',
-      body.pad ? `Dictation pad currently holds: ${String(body.pad).slice(0, 1500)}` : '',
+      body.pad ? `Dictation pad currently holds: ${String(body.pad).slice(0, 600)}` : '',
       `Local time: ${new Date().toISOString()}`,
     ].filter(Boolean).join('\n');
-    const out = await ask(COMMAND_SYSTEM, user, CommandOut);
+    const out = await ask(COMMAND_SYSTEM, user, CommandOut, 400, 'command');
     if (!out) return json(res, 200, { reply: "Hmm, I can't help with that one.", command: null, pad_text: null });
     return json(res, 200, out);
   } catch (e) {

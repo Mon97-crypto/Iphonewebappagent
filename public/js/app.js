@@ -226,9 +226,17 @@ function heard(text) {
     const re = new RegExp(`\\b(hey |hi |ok |okay )?${wake}\\b`, 'i');
     if (!re.test(raw)) return; // ignore chatter without the wake word
   }
+  const a = parse(raw, { wakeName: wake, customCommands: S().custom });
+  // Hands-free hears everything nearby (TV, other people). Only spend AI credits
+  // on phrases Pip doesn't know when they were clearly meant for Pip.
+  if (listener.handsFree && !addressed(raw, wake)) {
+    const needsAI = a.type === 'unknown' || (a.type === 'search' && a.where === 'google' && isPro() && !/^(google|search|look up)/.test(a.text_ || ''));
+    if (needsAI) return;
+  }
   transcriptEl.textContent = `“${raw}”`;
-  run(parse(raw, { wakeName: wake, customCommands: S().custom }), raw);
+  run(a, raw);
 }
+const addressed = (raw, wake) => new RegExp(`\\b(hey |hi |ok |okay )?${wake}\\b`, 'i').test(raw);
 
 const JOKES = [
   "Why did the phone wear glasses? It lost its contacts!",
@@ -395,7 +403,14 @@ function leaveSoon() {
 // ===========================================================================
 // Pro AI: understand anything + Magic Rewrite
 // ===========================================================================
+let brainBusy = false;
 async function brain(payload) {
+  // One AI request at a time: a double tap or a repeated phrase must not cost twice.
+  if (brainBusy) throw new Error('Still thinking about the last one… 🌱');
+  brainBusy = true;
+  try { return await brainCall(payload); } finally { brainBusy = false; }
+}
+async function brainCall(payload) {
   const r = await fetch('/api/brain', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${S().pro?.token || ''}` },

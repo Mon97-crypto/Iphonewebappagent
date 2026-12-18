@@ -36,7 +36,13 @@ Siri runs commands. Pip helps you **write**, and it's a character you like havin
 **Free:** every on-device command, dictation pad, sending, timers, notes, 3 taught phrases.
 **Pro ($2/mo):** AI that understands anything, Magic Rewrite and translate, spoken answers, all colors, unlimited phrases.
 
-**What AI costs you:** with the default model (`claude-opus-5-5` at low effort), one Pro request is roughly ¼–½ cent. A $2 subscriber can make several hundred requests a month before costs eat the margin. `AI_DAILY_LIMIT` caps each user (default 300 a day). To run AI far cheaper, set `CLAUDE_MODEL=claude-haiku-5-5` (about 40× cheaper per token) and check that answer quality still holds.
+**What AI costs you:** Pip uses **Claude Haiku 5.5** ($0.10 per million input tokens, $0.50 per million output tokens), with thinking off, low effort and short answer caps. A typical Pro request is about 700 tokens in and under 100 out, so roughly **$0.0001** (a hundredth of a cent).
+- A normal user (5–10 AI requests a day) costs about **$0.02–$0.03 a month**.
+- The heaviest possible user hits the daily cap (`AI_DAILY_LIMIT`, default 100) every day: about **$0.36 a month**.
+- In hands-free mode, Pip only sends unrecognized speech to the AI when you say its name, so background chatter costs nothing.
+- Each AI call writes one log line (`{"ai":"reply","in":…, "out":…}`) in Vercel → Logs, so you can watch real token use.
+- **Your bigger cost is Stripe:** on a $2 charge, US card fees (2.9% + $0.30) are about $0.36. A yearly plan (e.g. $19/year) cuts that to about 10%.
+- `CLAUDE_MODEL` switches models (e.g. `claude-sonnet-5-5` for smarter answers at ~20× the cost).
 
 ---
 
