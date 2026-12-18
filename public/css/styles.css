@@ -210,3 +210,9 @@ body:not(.is-pro) .skin.pro::after { content: '🔒'; position: absolute; right:
 @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes up { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Photo send: picked-photo preview in the handoff area */
+.handoff .photo-thumb { justify-self: center; max-width: 72%; max-height: 180px; border-radius: 18px; border: 4px solid #fff; box-shadow: 0 6px 0 var(--shadow, rgba(0,0,0,.12)); transform: rotate(-2deg); object-fit: cover; }
+.handoff label.btn { display: block; text-align: center; cursor: pointer; }
+.steps { margin: 6px 0 10px; padding-left: 1.3em; display: grid; gap: 4px; }
+.siri-url { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .78rem; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.7); border: 2px dashed var(--accent, #e88aa6); }

@@ -177,6 +177,21 @@ const RULES = [
     return null;
   },
 
+  // Photos: "send a photo on whatsapp", "attach a pic and send it to mom on whatsapp", "share my last selfie"
+  (t) => {
+    const PIC = '(?:a |an |the |my |some |one )?(?:(?:last|latest|recent|new) )?(photo|picture|pic|selfie|image|screenshot|video)s?\\b(.*)';
+    // "send mom a photo on whatsapp" -> same as "send a photo to mom on whatsapp"
+    const who = t.match(new RegExp(`^(?:send|text) (?!(?:me|it|this|that|a|an|the|my|some|one|last|latest|recent|new) )([a-z]+) ${PIC}$`));
+    if (who) t = `send a ${who[2]}${who[3]} to ${who[1]}`;
+    const m = t.match(new RegExp(`^(?:send|share|attach|post|pick|choose|select)(?: me)? ${PIC}$`));
+    if (!m) return null;
+    const rest = m[2].replace(/^\s*(?:and|then|&)\s+(?:send|share|post)(?: (?:it|that|them|this))?/, ' ');
+    const APPS_RE = '(whatsapp|whats app|instagram|insta|telegram|messages|imessage|snapchat|messenger|mail|email)';
+    const via = rest.match(new RegExp(`\\b(?:on|via|through|in|using|with|to) ${APPS_RE}\\b`));
+    const to = rest.replace(new RegExp(`\\b(?:on|via|through|in|using|with|to) ${APPS_RE}\\b`, 'g'), ' ').match(/\bto ([a-z][\w' ]*?)\s*$/);
+    return { type: 'sharePhoto', kind: m[1] === 'video' ? 'video' : 'photo', via: via ? via[1].replace(' ', '') : null, to: to ? to[1].trim() : null };
+  },
+
   // Send / share what's in the pad: "send it to mom", "send that on whatsapp to sam", "copy it", "post it"
   (t) => {
     if (/^(copy|copy it|copy that|copy this)$/.test(t)) return { type: 'copy' };

@@ -1,5 +1,6 @@
 import { parse, splitRecipient, findContact, urls, sendTarget, restoreCase, APPS } from './commands.js';
 import { initBabes, react, startPeekActs, enableFeel, setSensitivity } from './babes.js';
+import { photoFlow } from './photo.js';
 
 // ===========================================================================
 // Storage
@@ -326,6 +327,11 @@ async function run(a, raw = '') {
       padText.value = ''; listener.padBase = '';
       return say('All clean ✨');
     case 'share': return sharePad();
+    case 'sharePhoto': {
+      const c = a.to ? findContact(a.to, S().contacts) : null;
+      const who = c?.name || (a.to ? a.to[0].toUpperCase() + a.to.slice(1) : null);
+      return photoFlow(handoffEl, { kind: a.kind, via: a.via, who, say });
+    }
     case 'readback':
       return say(padText.value.trim() || 'The pad is empty!');
     case 'rewrite':
@@ -930,12 +936,31 @@ function showApp() {
 }
 $('#install-close').onclick = () => { $('#install-hint').hidden = true; localStorage.setItem('pip.installHint', '1'); };
 
+// "Hey Siri, Babes" Shortcut and links: /?say=open instagram runs that phrase once.
+// Teaching and clearing are skipped so a shared link can't change Babes' settings.
+function runFromLink() {
+  const q = new URLSearchParams(location.search);
+  const h = new URLSearchParams(location.hash.slice(1)); // #say= never leaves the phone
+  const params = q.has('say') ? q : h.has('say') ? h : null;
+  if (!params || !S().consent) return;
+  const said = (params.get('say') || '').slice(0, 300).trim();
+  history.replaceState({}, '', location.pathname);
+  if (!said) return;
+  const a = parse(said, { wakeName: S().name.toLowerCase(), customCommands: S().custom });
+  if (a.type === 'teach' || a.type === 'clear') return say('Say that one to me directly 🙂');
+  transcriptEl.textContent = `“${said}”`;
+  run(a, said);
+}
+
 // Boot
 applySkin();
 applyPeek();
 applyName();
 applyPro();
-if (S().consent) showApp(); else $('#consent').hidden = false;
+if (S().consent) { showApp(); runFromLink(); } else $('#consent').hidden = false;
+window.addEventListener('hashchange', runFromLink);
+$('#siri-url').textContent = `${location.origin}/api/do?say=`;
+$('#siri-copy').onclick = async () => { await copy($('#siri-url').textContent); toast('Link copied 📋'); };
 checkProOnLoad();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 window.__pip = { run, parse, store, APPS }; // handy for debugging in Safari Web Inspector

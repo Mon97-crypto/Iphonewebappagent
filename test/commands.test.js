@@ -143,3 +143,25 @@ test('trailing thanks/please kept when it is part of the message', () => {
   assert.equal(parse('open insta please').app, 'instagram');
   assert.equal(parse('open youtube thanks').app, 'youtube');
 });
+
+test('photo sharing: "send a photo on whatsapp" and friends', () => {
+  const cases = {
+    'send a photo on whatsapp': ['photo', 'whatsapp', null],
+    'Babes attach a photo and send it on WhatsApp': ['photo', 'whatsapp', null],
+    'attach a pic and send it to mom on whatsapp': ['photo', 'whatsapp', 'mom'],
+    'send mom a photo on whatsapp': ['photo', 'whatsapp', 'mom'],
+    'send my last selfie to sam': ['photo', null, 'sam'],
+    'share a video on instagram': ['video', 'instagram', null],
+    'send a picture': ['photo', null, null],
+    'send a photo to whatsapp': ['photo', 'whatsapp', null],
+  };
+  for (const [s, [kind, via, to]] of Object.entries(cases)) {
+    const a = parse(s);
+    assert.deepEqual([s, a.type, a.kind, a.via, a.to], [s, 'sharePhoto', kind, via, to]);
+  }
+  // Not photos
+  assert.equal(parse('send it to mom').type, 'sendPad');
+  assert.equal(parse('text mom saying send a photo').type, 'message');
+  assert.equal(parse('babes open instagram').app, 'instagram');
+  assert.equal(parse('open photos').app, 'photos');
+});

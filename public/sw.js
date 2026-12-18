@@ -1,6 +1,6 @@
 // Offline shell for Babes. API calls always go to the network.
-const CACHE = 'babes-v3';
-const SHELL = ['/', '/index.html', '/css/styles.css', '/js/app.js', '/js/commands.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/fonts/gluten.woff2', '/js/babes.js', '/css/babes.css'];
+const CACHE = 'babes-v4';
+const SHELL = ['/', '/index.html', '/css/styles.css', '/js/app.js', '/js/commands.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/fonts/gluten.woff2', '/js/babes.js', '/css/babes.css', '/js/photo.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

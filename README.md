@@ -65,6 +65,8 @@ iOS doesn't let any app (web or App Store) float on top of other apps, so the pe
 - ✅ Listen hands-free **while Babes is open on screen**, and pick up again when you come back to it.
 - ❌ It **cannot type inside other apps' keyboards**, tap buttons in them, or read your screen. Only native apps with accessibility or keyboard extensions can (that's how tools like Skydive work). Babes' alternative: dictate in Babes, then one tap or one phrase hands the text to the app with the message already filled in.
 - ❌ It **can't listen in the background** or when the phone is locked (iOS stops the page's mic).
+  Workaround: the **“Hey Siri, Babes”** Shortcut (setup steps in Settings). Siri listens inside any app, dictates the phrase, and `/api/do?say=…` turns it into the link to open: Shortcuts opens `instagram://` etc. directly, with no “Open in…?” prompt. Phrases that need the phone's own data (contacts, photos, the pad) go back to Babes as `/#say=…`, a fragment that never reaches the server. Nothing is logged.
+- ✅ **Photos:** “send a photo to mom on WhatsApp” shows a photo picker, then hands the photo to the iOS share sheet (two taps: iOS only opens the picker and share sheet from a tap). Babes can't pick the chat inside WhatsApp for you.
 - ⚠️ iOS sometimes asks “Open in Instagram?” or blocks an app jump that didn't come from a tap. Babes always shows a big **“Open … →”** button as a fallback. Turn off “Open apps right away” in Settings to always confirm with a tap.
 - ⚠️ Speech recognition needs iOS 14.5+. On older systems, or when it's unavailable, the text box plus the keyboard's 🎤 still works.
 
