@@ -83,8 +83,11 @@ export function stripFiller(text, wakeName = 'pip') {
   t = t.replace(wake, '');
   t = t.replace(/^(can you|could you|would you|will you|please|pls|i want to|i wanna|i'd like to|let's|lets)\s+/g, '');
   t = t.replace(/^(please)\s+/g, '');
-  t = t.replace(/\s+(please|pls|for me|thanks|thank you)$/g, '');
-  t = t.replace(/\s+(please|for me)$/g, '');
+  // Trailing "please" is always filler; "thanks" is kept when it's part of words being sent ("reply no thanks").
+  const carriesMessage = /\b(saying|say|says|that|reply|respond|answer|back|type|write|dictate|note|remember)\b/.test(t);
+  t = t.replace(/\s+(please|pls|for me)$/g, '');
+  if (!carriesMessage) t = t.replace(/\s+(thanks|thank you)$/g, '');
+  t = t.replace(/\s+(please|pls|for me)$/g, '');
   return t.trim();
 }
 
@@ -137,6 +140,24 @@ const RULES = [
   // Hands-free control
   (t) => (/^(stop|cancel|never ?mind|nevermind|shush|quiet|stop listening|go to sleep|sleep|stop typing|done typing|that's it)$/.test(t) ? { type: 'stop' } : null),
   (t) => (/^(help|what can you do|commands)$/.test(t) ? { type: 'help' } : null),
+
+  // Reply helper: user pastes a message they got, then "reply saying no but nicely".
+  // Sits before dictation/send/text/search so "write back ...", "text back ok", "answer saying ..." land here.
+  (t) => (/^(?:paste(?: (?:it|that|this|(?:the |my )?(?:message|text)))?|i got (?:a |this )?(?:message|text)|here(?:'s| is) (?:a |the )?(?:message|text))$/.test(t) ? { type: 'pasteIncoming' } : null),
+  (t) => {
+    const m = t.match(/^(?:help me )?((?:write|send|draft|give me|make)(?: me)? (?:a |an )?(?:reply|response|answer)|reply(?: back)?|respond|answer|write back|text back|message back)(?:\s+(.*))?$/);
+    if (!m) return null;
+    const rest = (m[2] || '').trim();
+    const SAY = '(?:saying|that says|that|with|to say|and say|say)';
+    const WHO = '(?:it|this|that|them|him|her|this message|that message|the message|this text|that text)';
+    let s = rest.match(new RegExp(`^(?:back )?to (.+?) ${SAY} (.+)$`)) || rest.match(new RegExp(`^()${SAY} (.+)$`));
+    if (s) return { type: 'reply', intent: s[2], to: s[1] && !new RegExp(`^${WHO}$`).test(s[1]) ? s[1] : null };
+    if (!rest || new RegExp(`^(?:back )?to ${WHO}$`).test(rest)) return { type: 'reply', intent: '', to: null };
+    s = rest.match(/^(?:back )?to (\S+)$/);
+    if (s) return { type: 'reply', intent: '', to: s[1] };
+    if (m[1] === 'answer') return null; // "answer the phone" is not a reply request
+    return { type: 'reply', intent: rest, to: null };
+  },
 
   // Dictation: "type ...", "write ...", "take this down ...", "dictate"
   (t) => {
@@ -342,7 +363,7 @@ export function parse(raw, { wakeName = 'pip', customCommands = [] } = {}) {
     const r = rule(t);
     if (r) {
       // Matching runs on lowercase text; give message bodies back their real casing and punctuation.
-      for (const k of ['body', 'text', 'label']) if (r[k]) r[k] = restoreCase(r[k], raw);
+      for (const k of ['body', 'text', 'label', 'intent']) if (r[k]) r[k] = restoreCase(r[k], raw);
       return { ...r, text_: t };
     }
   }

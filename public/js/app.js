@@ -274,6 +274,15 @@ async function run(a, raw = '') {
       return say(padText.value.trim() || 'The pad is empty!');
     case 'rewrite':
       return magic(a.style);
+    case 'pasteIncoming': {
+      openIncoming();
+      const got = await pasteIncoming(true);
+      if (got) return say('Got it! Now tell me how to reply 💌');
+      if (incomingText.value.trim()) return say('Tell me how to reply, like “reply saying no but nicely” 💌');
+      return say('Tap 📋 Paste and I’ll read it!');
+    }
+    case 'reply':
+      return reply(a.intent, a.to);
     case 'sendPad': {
       if (!padText.value.trim()) return say('Nothing to send yet. Say “type” and talk!');
       const c = a.to ? findContact(a.to, S().contacts) : null;
@@ -437,6 +446,53 @@ async function magic(style) {
     if (e.message !== 'pro_required') say(e.message, { speak: false, state: 'confused' });
   }
 }
+
+// Reply helper: paste a message you got, say how to answer, Pip writes it into the pad.
+const incomingEl = $('#incoming');
+const incomingText = $('#incoming-text');
+function openIncoming() { incomingEl.hidden = false; }
+async function pasteIncoming(quiet = false) {
+  try {
+    const t = (await navigator.clipboard.readText())?.trim();
+    if (!t) throw new Error('empty');
+    incomingText.value = t;
+    return true;
+  } catch {
+    if (!quiet) { toast('Tap the box and paste'); incomingText.focus(); }
+    return false;
+  }
+}
+async function reply(intent = '', to = null) {
+  const text = incomingText.value.trim();
+  if (!text) { openIncoming(); return say('Paste the message first, then tell me how to reply 💌'); }
+  if (!isPro()) return upsell('Reply helper is a Pro superpower 💌');
+  mood('thinking');
+  bubble.textContent = '💌 Writing your reply…';
+  try {
+    const out = await brain({ mode: 'reply', text, intent: intent || '' });
+    openPad();
+    padText.value = out.text;
+    listener.padBase = out.text;
+    const c = to ? findContact(to, S().contacts) : null;
+    if (c) {
+      // Offer the send, but never auto-send: the user reads the reply first.
+      say(`Here’s your reply to ${c.name} ✨ Tap send when it looks right.`);
+      const b = el('a', { className: 'btn primary', href: sendTarget(null, c, out.text), textContent: `Send to ${c.name} →` });
+      handoffEl.replaceChildren(b);
+      handoffEl.hidden = false;
+    } else {
+      say('Here’s your reply ✨ Say “send it to …” or “make it funnier”.');
+    }
+  } catch (e) {
+    if (e.message !== 'pro_required') say(e.message, { speak: false, state: 'confused' });
+  }
+}
+$('#incoming-close').onclick = () => { incomingEl.hidden = true; };
+$('#incoming-paste').onclick = async () => { if (await pasteIncoming()) say('Got it! Now tell me how to reply 💌'); };
+$('#reply-row').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-intent]');
+  if (b) reply(b.dataset.intent);
+});
 
 function upsell(msg) {
   say(msg, { state: 'confused' });

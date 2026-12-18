@@ -100,3 +100,41 @@ test('message bodies keep their casing and punctuation', () => {
   assert.equal(parse('Type Hello there, Sam. See you at 5?').text, 'Hello there, Sam. See you at 5?');
   assert.equal(parse('stop typing').type, 'stop');
 });
+
+test('reply helper', () => {
+  const cases = {
+    'reply saying no but nicely': 'no but nicely',
+    'Hey Pip, reply saying no but nicely please': 'no but nicely',
+    'reply not tonight sorry': 'not tonight sorry',
+    'reply to it saying sounds good': 'sounds good',
+    'reply to her that i will be late': 'i will be late',
+    'respond saying yes': 'yes',
+    'answer saying maybe tomorrow': 'maybe tomorrow',
+    'write a reply saying thanks so much': 'thanks so much',
+    'write back saying count me in': 'count me in',
+    'text back ok': 'ok',
+    'reply with a thumbs up': 'a thumbs up',
+    'reply and say i am busy': 'i am busy',
+    'help me reply': '',
+    'reply': '',
+    'reply to this message': '',
+  };
+  for (const [s, intent] of Object.entries(cases)) assert.deepEqual([s, parse(s).type, parse(s).intent], [s, 'reply', intent]);
+  assert.equal(parse('reply to sam saying hi').to, 'sam');
+  assert.equal(parse('Reply saying Sure, see you at 5!').intent, 'Sure, see you at 5!');
+  for (const s of ['paste', 'paste it', 'paste that', 'paste the message', 'I got a message', "here's the message"])
+    assert.deepEqual([s, parse(s).type], [s, 'pasteIncoming']);
+  // Not replies
+  assert.equal(parse('text mom saying hi').type, 'message');
+  assert.equal(parse('send it to mom').type, 'sendPad');
+  assert.equal(parse('write hello there').type, 'dictate');
+  assert.equal(parse('how do i reply to an email').type, 'search');
+  assert.notEqual(parse('answer the phone').type, 'reply');
+});
+
+test('trailing thanks/please kept when it is part of the message', () => {
+  assert.equal(parse('reply no thanks').intent, 'no thanks');
+  assert.equal(parse('text mom saying thank you').body, 'thank you');
+  assert.equal(parse('open insta please').app, 'instagram');
+  assert.equal(parse('open youtube thanks').app, 'youtube');
+});

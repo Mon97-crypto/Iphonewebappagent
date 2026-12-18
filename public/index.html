@@ -79,6 +79,24 @@
       <div id="handoff" class="handoff" hidden></div>
     </section>
 
+    <!-- Reply helper: the message you got -->
+    <section id="incoming" class="pad incoming" hidden>
+      <div class="pad-head">
+        <span>💌 Message you got</span>
+        <button id="incoming-close" class="icon-btn small" aria-label="Close message box">✕</button>
+      </div>
+      <textarea id="incoming-text" rows="3" placeholder="Paste the message you want to reply to"></textarea>
+      <div class="magic-row reply-row" id="reply-row">
+        <button type="button" id="incoming-paste" class="paste-btn">📋 Paste</button>
+        <span class="magic-label">💌 Reply</span>
+        <button type="button" data-intent="no but nicely">No, nicely</button>
+        <button type="button" data-intent="yes, happily">Yes!</button>
+        <button type="button" data-intent="maybe later, not sure yet">Maybe later</button>
+        <button type="button" data-intent="thank them warmly">Thanks!</button>
+        <button type="button" data-intent="I'm on my way">On my way</button>
+      </div>
+    </section>
+
     <!-- Dictation pad -->
     <section id="pad" class="pad" hidden>
       <div class="pad-head">
@@ -114,7 +132,7 @@
         <button class="btn primary" type="submit">Go</button>
       </form>
       <div class="hints" id="hints">
-        <button>insta open</button><button>type hello world</button><button>text mom saying on my way</button><button>play lofi on spotify</button><button>set a timer for 5 minutes</button><button>coffee near me</button><button>turn on the flashlight</button><button>when I say bedtime then play rain sounds</button>
+        <button>insta open</button><button>type hello world</button><button>text mom saying on my way</button><button>play lofi on spotify</button><button>set a timer for 5 minutes</button><button>coffee near me</button><button>turn on the flashlight</button><button>when I say bedtime then play rain sounds</button><button>reply saying no but nicely</button>
       </div>
     </footer>
   </main>
@@ -131,6 +149,7 @@
           <li>✨ <b>Magic Rewrite</b>: polish, funnier, formal, shorter, emoji</li>
           <li>🌍 <b>Instant translate</b> of anything you dictate</li>
           <li>💬 <b>Ask Pip anything</b>: quick spoken answers</li>
+          <li>💌 <b>Reply helper</b>: paste a message, say “reply saying no but nicely”</li>
           <li>🎨 <b>All Pip colors</b> and unlimited taught phrases</li>
         </ul>
         <div id="pro-actions">

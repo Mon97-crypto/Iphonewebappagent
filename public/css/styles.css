@@ -32,6 +32,7 @@ html, body { margin: 0; height: 100%; }
 body {
   background: radial-gradient(120% 80% at 50% 0%, var(--bg2), var(--bg) 60%);
   background-attachment: fixed;
+  color: var(--ink); /* re-resolve per skin (midnight sets --ink on body) */
   overscroll-behavior: none;
   -webkit-user-select: none; user-select: none;
 }
@@ -112,6 +113,13 @@ body[data-skin='midnight'] .pad textarea, body[data-skin='midnight'] input, body
 .magic-row button { border: 0; border-radius: 999px; padding: 6px 12px; background: linear-gradient(135deg, #fff1c7, #ffd6f0); font-weight: 600; white-space: nowrap; }
 body[data-skin='midnight'] .magic-row button { background: linear-gradient(135deg, #4b3d80, #6b3d70); }
 .magic-label { font-weight: 700; align-self: center; white-space: nowrap; margin-right: 2px; }
+
+/* ---------- reply helper (reuses .pad / .magic-row) ---------- */
+.incoming textarea { font-size: 1rem; }
+.reply-row button { background: linear-gradient(135deg, #ffe0ea, #ffd6f0); }
+.reply-row .paste-btn { background: var(--accent); color: var(--accent-ink); }
+body[data-skin='midnight'] .reply-row button { background: linear-gradient(135deg, #6b3d70, #4b3d80); }
+body[data-skin='midnight'] .reply-row .paste-btn { background: var(--accent); color: #17142a; }
 
 /* ---------- composer ---------- */
 .composer form { display: flex; gap: 8px; }

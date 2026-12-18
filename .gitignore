@@ -12,3 +12,7 @@ node_modules/
 .claude-flow/logs/
 .claude-flow/sessions/
 .swarm/
+.claude-flow/policy/state.json
+.claude-flow/policy/ledger-anchors.json
+.claude-flow/agents/
+.claude-flow/swarm/
