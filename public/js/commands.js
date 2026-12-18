@@ -214,6 +214,7 @@ const RULES = [
   (t) => {
     let m = t.match(/^(?:send (?:a )?(?:text|message|imessage|sms) to|text|message|imessage|tell)\s+(.+)$/);
     if (!m) return null;
+    if (/^tell (me|us)\b/.test(t)) return null; // "tell me a joke" is for Babes, not a text
     const rest = m[1];
     const s = rest.match(/^(.+?)\s+(?:saying|that says|that|say)\s+(.+)$/);
     if (s) return { type: 'message', via: 'sms', to: s[1], body: s[2] };

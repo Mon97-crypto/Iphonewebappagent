@@ -5,7 +5,7 @@
 
 :root {
   /* Strawberry (default) */
-  --bg: #fbe1e7; --check: #ffffff6b; --check2: #f3a9be38;
+  --bg: #fce6eb; --check: #ffffff59; --check2: #f3a9be26;
   --ink: #4b2a35; --muted: #8b6570;
   --felt: #fff9f7; --felt2: #ffeef2; --well: #fff3f6; --line: #f3c6d3; --stitch: #f19ab4;
   --accent: #d6457a; --accent-deep: #a52b58; --accent-ink: #fff;
@@ -48,6 +48,17 @@ body {
   overscroll-behavior: none;
   -webkit-user-select: none; user-select: none;
 }
+.screen#app::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--stitch); opacity: .32;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-dasharray='3 3'%3E%3Cpath d='M40 52c-9-6-10-12-6-14 3-1 5 1 6 3 1-2 3-4 6-3 4 2 3 8-6 14z'/%3E%3Cpath d='M190 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'/%3E%3Cpath d='M120 150c-9-6-10-12-6-14 3-1 5 1 6 3 1-2 3-4 6-3 4 2 3 8-6 14z'/%3E%3Cpath d='M60 200l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'/%3E%3Cpath d='M220 190l8 8M228 190l-8 8'/%3E%3Cpath d='M150 70l8 8M158 70l-8 8'/%3E%3C/svg%3E") 0 0 / 260px 260px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-dasharray='3 3'%3E%3Cpath d='M40 52c-9-6-10-12-6-14 3-1 5 1 6 3 1-2 3-4 6-3 4 2 3 8-6 14z'/%3E%3Cpath d='M190 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'/%3E%3Cpath d='M120 150c-9-6-10-12-6-14 3-1 5 1 6 3 1-2 3-4 6-3 4 2 3 8-6 14z'/%3E%3Cpath d='M60 200l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'/%3E%3Cpath d='M220 190l8 8M228 190l-8 8'/%3E%3Cpath d='M150 70l8 8M158 70l-8 8'/%3E%3C/svg%3E") 0 0 / 260px 260px;
+}
+#app { position: relative; isolation: isolate; }
+.stage { position: relative; }
+body:not(.peek) .stage::before { content: ''; position: absolute; left: 50%; top: 50%; width: 120vw; max-width: 560px; aspect-ratio: 1; transform: translate(-50%, -56%); background: radial-gradient(closest-side, #ffffffb3, #ffffff40 55%, transparent); pointer-events: none; z-index: -1; }
+body[data-skin='midnight']:not(.peek) .stage::before { background: radial-gradient(closest-side, #8f83d655, transparent); }
+.wordmark { font-family: var(--display); font-weight: 800; font-size: 1.7rem; color: var(--accent); letter-spacing: .01em; display: inline-flex; align-items: center; gap: 3px; transform: rotate(-3deg); text-shadow: 0 2px 0 var(--felt); }
+.wordmark svg { width: 15px; fill: var(--heart); stroke: var(--felt); stroke-width: 1.5; transform: translateY(-8px) rotate(12deg); }
 .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, textarea, select { font: inherit; color: var(--ink); -webkit-user-select: text; user-select: text; }
@@ -119,16 +130,17 @@ a.btn { display: block; text-align: center; }
 }
 .bubble::after { content: ''; position: absolute; width: 18px; height: 18px; background: var(--felt); left: 50%; bottom: -8px; margin-left: -9px; transform: rotate(45deg); border-radius: 0 0 5px 0; box-shadow: 3px 3px 0 var(--line); }
 
-/* ways to play: little fabric scraps that teach the gestures */
-.play { display: grid; gap: 8px; justify-items: center; max-width: 360px; }
-.play-say { margin: 0; font-size: .84rem; color: var(--muted); text-align: center; }
-.play-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
-.play-row button { border: 0; padding: 7px 12px 6px; border-radius: 12px; font-family: var(--display); font-weight: 600; font-size: .92rem; background: var(--c1); box-shadow: 0 2px 0 #0000001a; outline: 1.4px dashed #00000026; outline-offset: -4px; }
-.play-row button:nth-child(2) { background: var(--c4); transform: rotate(2deg); }
-.play-row button:nth-child(3) { background: var(--c3); transform: rotate(-1.5deg); }
-.play-row button:nth-child(4) { background: var(--c2); transform: rotate(1deg); }
-.play-row button:nth-child(5) { background: var(--c5); transform: rotate(-2deg); }
-.play-row button:active { transform: translateY(2px) scale(.96); }
+/* ways to play: round felt buttons that also teach the gestures */
+.play { display: grid; gap: 8px; justify-items: center; max-width: 380px; }
+.play-say { margin: 0; font-size: .84rem; color: var(--muted); text-align: center; font-style: italic; }
+.play-row { display: flex; justify-content: center; gap: 10px; padding: 10px 14px 8px; border-radius: 999px; background: color-mix(in srgb, var(--felt) 70%, transparent); outline: 2px dashed var(--line); outline-offset: -5px; box-shadow: 0 3px 0 var(--line); }
+.play-row button { border: 0; background: none; padding: 0; display: grid; justify-items: center; gap: 3px; font-family: var(--display); font-weight: 600; font-size: .76rem; color: var(--muted); }
+.play-row .e { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; background: var(--c1); box-shadow: inset 0 -3px 0 #00000014, inset 0 2px 0 #ffffff80, 0 3px 0 #0000001a; outline: 1.4px dashed #00000022; outline-offset: -5px; transition: transform .12s cubic-bezier(.34, 1.56, .64, 1); }
+.play-row button:nth-child(2) .e { background: var(--c4); }
+.play-row button:nth-child(3) .e { background: var(--c3); }
+.play-row button:nth-child(4) .e { background: var(--c2); }
+.play-row button:nth-child(5) .e { background: var(--c5); }
+.play-row button:active .e { transform: translateY(2px) scale(.92); box-shadow: inset 0 -1px 0 #00000014, 0 1px 0 #0000001a; }
 
 /* ---------- pads: felt patches ---------- */
 .pad { border-radius: 26px; padding: 14px; margin-bottom: 14px; box-shadow: 0 4px 0 var(--line), 0 16px 26px -16px #5a203a55; animation: pop .35s cubic-bezier(.34, 1.56, .64, 1); }

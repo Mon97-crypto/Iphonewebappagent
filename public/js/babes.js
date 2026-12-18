@@ -18,6 +18,16 @@ export const LINES = {
   sulk: ['hmph. I’m hiding 😤', 'not talking to you… for 5 seconds'],
   makeup: ['…friends again? 🥺', 'okay I forgive you 💗'],
 };
+// What Babes says out loud (little-girl voice) when the voice is on.
+export const VOCAL = {
+  tickle: ['hehehehe!', 'hihihi! stop it!', 'ahahaha!'],
+  slap: ['owie!', 'ow ow ow!', 'ouchie!'],
+  smile: ['hehe!', 'yay!', 'aww!'],
+  hug: ['mmmm, cozy!', 'huggies!'],
+  pet: ['mmm!', 'more pats!'],
+  sulk: ['hmph!', 'meanie!'],
+  makeup: ['friends again?'],
+};
 const DUR = { tickle: 1400, slap: 2200, smile: 1600, hug: 1800, pet: 1600, sulk: 5000 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -53,6 +63,7 @@ function purr(a, at = 0, dur = 0.9) {
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06, t + 0.15); g.gain.linearRampToValueAtTime(0.0001, t + dur);
   o.start(t); lfo.start(t); o.stop(t + dur); lfo.stop(t + dur);
 }
+function noiseOnly() { const a = audio(); if (a) noise(a, { dur: 0.06, vol: 0.3 }); }
 export function sound(name) {
   const a = audio();
   if (!a) return;
@@ -67,14 +78,45 @@ export function sound(name) {
 }
 
 // ---------------------------------------------------------------------------
-// Feeling hard taps: a motion-sensor spike right when a finger lands.
-// iOS asks the person first; that request must come from a tap.
+// Feeling hard taps. iPhones can't measure touch force (except 3D Touch
+// models), so we feel the jolt a tap gives the phone with the motion sensor.
+// Babes learns how hard *your* ordinary taps are and calls a tap "hard" when
+// its jolt is clearly bigger than your usual. iOS asks the person first.
 // ---------------------------------------------------------------------------
-let lastSpike = 0, feeling = false;
+const SENS = { gentle: { floor: 1.1, k: 1.7 }, normal: { floor: 1.6, k: 2.2 }, firm: { floor: 2.4, k: 3 } };
+const CAL_KEY = 'babes.tapcal';
+let feeling = false, motion = [], lowpass = null, sensitivity = 'normal';
+let cal = (() => { try { return JSON.parse(localStorage.getItem(CAL_KEY)) || []; } catch { return []; } })();
+export function setSensitivity(v) { if (SENS[v]) sensitivity = v; }
 function onMotion(e) {
+  let mag;
   const a = e.acceleration;
-  if (a && Math.hypot(a.x || 0, a.y || 0, a.z || 0) > 2.2) lastSpike = performance.now();
+  if (a && a.x != null) mag = Math.hypot(a.x, a.y, a.z);
+  else {
+    // No gravity-free reading: subtract a slow average of the raw reading.
+    const g = e.accelerationIncludingGravity;
+    if (!g || g.x == null) return;
+    lowpass = lowpass ? lowpass.map((v, i) => v * 0.9 + [g.x, g.y, g.z][i] * 0.1) : [g.x, g.y, g.z];
+    mag = Math.hypot(g.x - lowpass[0], g.y - lowpass[1], g.z - lowpass[2]);
+  }
+  const now = performance.now();
+  motion.push({ t: now, m: mag });
+  if (motion.length > 120) motion = motion.filter((q) => now - q.t < 1500);
 }
+// Biggest jolt just around the moment the finger landed.
+const peakAround = (t0) => motion.reduce((m, q) => (q.t > t0 - 60 && q.t < t0 + 220 ? Math.max(m, q.m) : m), 0);
+function threshold() {
+  const { floor, k } = SENS[sensitivity];
+  if (cal.length < 4) return floor + 0.4;
+  const sorted = [...cal].sort((x, y) => x - y), median = sorted[sorted.length >> 1];
+  return Math.max(floor, median * k);
+}
+function learn(peak) {
+  if (!feeling || !peak) return;
+  cal = cal.concat(Math.min(peak, 3)).slice(-24); // a stray bonk can't drag the baseline far
+  try { localStorage.setItem(CAL_KEY, JSON.stringify(cal)); } catch {}
+}
+export const tapInfo = () => ({ feeling, threshold: +threshold().toFixed(2), samples: cal.length, sensitivity });
 export async function enableFeel() {
   if (feeling) return true;
   const DM = window.DeviceMotionEvent;
@@ -134,11 +176,17 @@ export function initBabes(pip, { onTap, onReact, canMove, onMove, onMoveEnd }) {
     if (q.mode === 'rub') return;
     // A plain tap: double tap, hard tap, or (after a beat) talk.
     if (lastTap && now - lastTap < 300) return fire('smile');
-    const hard = () => (q.force > 0.6 && q.force < 1) || (lastSpike > q.t0 - 80 && lastSpike < q.t0 + 260);
+    const hard = () => (q.force > 0.6 && q.force < 1) || (feeling && peakAround(q.t0) > threshold());
     if (hard()) return fire('slap');
     lastTap = now;
     clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => { tapTimer = null; lastTap = null; hard() ? onReact('slap') : onTap(); }, 280);
+    // Wait a beat: a second tap makes a double tap, and late motion readings still arrive.
+    tapTimer = setTimeout(() => {
+      tapTimer = null; lastTap = null;
+      if (hard()) return onReact('slap');
+      learn(peakAround(q.t0));
+      onTap();
+    }, 280);
   };
   pip.addEventListener('pointerup', end);
   pip.addEventListener('pointercancel', end);
@@ -161,7 +209,7 @@ const pathLen = (pts) => pts.reduce((s, q, i) => (i ? s + Math.hypot(q.x - pts[i
 // Three bonks in 12 s and Babes sulks off for a bit.
 // ---------------------------------------------------------------------------
 let reactTimer, slaps = [];
-export function react(pip, name, { say, sounds, onSulk }) {
+export function react(pip, name, { say, sounds, voice, onSulk }) {
   if (name === 'hug-end') { if (pip.dataset.react === 'hug') pip.dataset.react = ''; return; }
   if (name === 'slap') {
     const now = Date.now();
@@ -173,12 +221,13 @@ export function react(pip, name, { say, sounds, onSulk }) {
   void pip.offsetWidth; // restart the CSS animation when the same reaction repeats
   pip.dataset.react = name;
   pip.dataset.state = 'idle';
-  if (sounds) sound(name);
+  if (voice) { voice(pick(VOCAL[name]), name); if (sounds && name === 'slap') noiseOnly(); }
+  else if (sounds) sound(name);
   say(pick(LINES[name]));
   if (name === 'sulk') onSulk?.(DUR.sulk);
   if (name !== 'hug') reactTimer = setTimeout(() => {
     pip.dataset.react = '';
-    if (name === 'sulk') { say(pick(LINES.makeup)); pip.dataset.react = 'shy'; reactTimer = setTimeout(() => (pip.dataset.react = ''), 1600); }
+    if (name === 'sulk') { say(pick(LINES.makeup)); voice?.(pick(VOCAL.makeup), 'makeup'); pip.dataset.react = 'shy'; reactTimer = setTimeout(() => (pip.dataset.react = ''), 1600); }
   }, DUR[name]);
 }
 

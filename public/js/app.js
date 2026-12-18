@@ -1,5 +1,5 @@
 import { parse, splitRecipient, findContact, urls, sendTarget, restoreCase, APPS } from './commands.js';
-import { initBabes, react, startPeekActs, enableFeel } from './babes.js';
+import { initBabes, react, startPeekActs, enableFeel, setSensitivity } from './babes.js';
 
 // ===========================================================================
 // Storage
@@ -10,6 +10,7 @@ const defaults = {
   name: 'Babes',
   sounds: true,
   feel: false, // motion sensor allowed, so hard taps can be felt
+  tapSense: 'normal', // gentle | normal | firm
   skin: 'peach',
   voice: true,
   wake: false,
@@ -76,33 +77,38 @@ function toast(msg) {
 }
 
 // ===========================================================================
-// Voice out (cute, slightly higher pitch). Pauses the mic so Babes doesn't hear itself.
+// Voice out: a little-girl voice. The best female voice on the phone, pitched
+// way up and a touch quick. Pauses the mic so Babes doesn't hear itself.
 // ===========================================================================
 let voices = [];
 const loadVoices = () => (voices = speechSynthesis.getVoices());
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+const GIRL = ['Samantha', 'Nicky', 'Ava', 'Allison', 'Susan', 'Zoe', 'Karen', 'Tessa', 'Moira', 'Fiona', 'Veena', 'Serena', 'Martha', 'Catherine', 'Victoria',
+  'Monica', 'Mónica', 'Paulina', 'Marisol', 'Amélie', 'Audrey', 'Aurélie', 'Marie', 'Anna', 'Petra', 'Helena', 'Lekha', 'Luciana', 'Joana', 'Alice', 'Federica', 'Kyoko', 'O-ren', 'Google UK English Female', 'Google US English'];
+const BOY = /\b(Daniel|Alex|Fred|Aaron|Arthur|Gordon|Rishi|Oliver|Thomas|Jorge|Diego|Juan|Luca|Markus|Yannick|Otoya|Hattori|Reed|Rocko|Grandpa|Eddy|Ralph|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Junior|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Male)\b/i;
 function pickVoice() {
   const lang = S().lang.slice(0, 2);
-  const pref = ['Samantha', 'Karen', 'Moira', 'Tessa', 'Flo', 'Shelley', 'Sandy'];
-  return (
-    voices.find((v) => v.lang.startsWith(lang) && pref.some((p) => v.name.includes(p))) ||
-    voices.find((v) => v.lang.startsWith(lang)) ||
-    null
-  );
+  const mine = voices.filter((v) => v.lang.replace('_', '-').startsWith(lang) && !BOY.test(v.name));
+  const rank = (v) => {
+    const i = GIRL.findIndex((g) => v.name.includes(g));
+    return (i < 0 ? 100 : i) - (/premium|enhanced|natural/i.test(v.name) ? 50 : 0) - (v.lang === S().lang ? 5 : 0);
+  };
+  return mine.sort((a, b) => rank(a) - rank(b))[0] || null;
 }
-function talk(text) {
+// vocal = a giggle or "owie" during a reaction: even higher, and leaves the face alone.
+function talk(text, { vocal = false } = {}) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ''));
   const v = pickVoice();
   if (v) u.voice = v;
   u.lang = S().lang;
-  u.pitch = 1.45;
-  u.rate = 1.05;
+  u.pitch = vocal ? 2 : 1.85 + Math.random() * 0.1;
+  u.rate = vocal ? 1.15 : 1.08;
   const resume = listener.active;
   if (resume) listener.pause();
-  u.onstart = () => mood('talking');
+  if (!vocal) u.onstart = () => mood('talking');
   u.onend = u.onerror = () => {
-    mood('happy', 700);
+    if (!vocal) mood('happy', 700);
     if (resume) setTimeout(() => listener.resume(), 250);
   };
   speechSynthesis.speak(u);
@@ -614,6 +620,7 @@ function openSettings(scrollToPro = false) {
   $('#set-peek').checked = S().peek;
   $('#set-sounds').checked = S().sounds;
   $('#set-feel').checked = S().feel;
+  $('#set-sense').value = S().tapSense;
   $('#set-wake').checked = S().wake;
   $('#set-auto').checked = S().autoOpen;
   $('#set-bridge').checked = S().bridge;
@@ -629,6 +636,7 @@ $('#set-name').onchange = (e) => {
 };
 $('#set-voice').onchange = (e) => store.set({ voice: e.target.checked });
 $('#set-sounds').onchange = (e) => store.set({ sounds: e.target.checked });
+$('#set-sense').onchange = (e) => { store.set({ tapSense: e.target.value }); setSensitivity(e.target.value); };
 $('#set-feel').onchange = async (e) => { const on = e.target.checked && (await enableFeel()); e.target.checked = on; store.set({ feel: on }); if (e.target.checked !== on || (!on && e.target.checked)) toast('Motion access was not allowed'); };
 $('#set-peek').onchange = (e) => { store.set({ peek: e.target.checked }); applyPeek(); };
 $('#set-wake').onchange = (e) => store.set({ wake: e.target.checked });
@@ -795,6 +803,7 @@ function play(name) {
   react(pip, name, {
     say: (t) => say(t, { speak: false, state: 'idle' }),
     sounds: S().sounds,
+    voice: S().voice && 'speechSynthesis' in window ? (t) => talk(t, { vocal: true }) : null,
     onSulk: (ms) => {
       if (!S().peek) return;
       document.body.classList.remove('peek-open');
@@ -815,6 +824,7 @@ initBabes(pip, {
 });
 pip.addEventListener('pointerdown', () => { if (S().feel) enableFeel(); });
 $('#play').addEventListener('click', (e) => { const b = e.target.closest('[data-react]'); if (b) play(b.dataset.react); });
+setSensitivity(S().tapSense);
 startPeekActs(() => {
   const b = document.body.classList;
   return S().peek && b.contains('peek') && !b.contains('peek-open') && !b.contains('hiding') && !pip.dataset.react && !listener.active;

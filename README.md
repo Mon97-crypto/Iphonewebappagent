@@ -40,7 +40,9 @@ Siri runs commands. Babes helps you **write**, and it's a character you like hav
 - **Pro ($2/mo):** AI that understands anything, the reply helper, Magic Rewrite and translate, spoken answers, all colors, unlimited phrases.
 
 ### Play with Babes
-Babes reacts to touch: rub it to tickle (it giggles), tap twice for a smile and hearts, hold for a hug, rub slowly for pats, and tap hard and it says ow (three bonks and it sulks off for a few seconds). The “Tickle / Smile / Hug / Pat / Bonk” buttons under Babes do the same, for anyone who can't do the gestures. Sounds are tiny Web Audio chirps (Settings → sounds). A “hard” tap is felt with the motion sensor (iOS asks first), with 3D Touch on older iPhones, or as a quick flick across Babes; iPhones can't measure tap force otherwise.
+Babes reacts to touch: rub it to tickle (it giggles), tap twice for a smile and hearts, hold for a hug, rub slowly for pats, and tap hard and it says ow (three bonks and it sulks off for a few seconds). The “Tickle / Smile / Hug / Pat / Bonk” buttons under Babes do the same, for anyone who can't do the gestures. With the voice on, Babes giggles and says “owie!” out loud in a little-girl voice (the best female voice on the phone, pitched way up); with it off, it plays tiny Web Audio chirps.
+
+A “hard” tap is felt with the motion sensor (iOS asks first), with 3D Touch on older iPhones, or as a quick flick across Babes; iPhones can't measure tap force otherwise. Babes learns how hard your ordinary taps jolt the phone (the last 24, stored on the phone) and calls a tap hard when its jolt is about 2× your usual and above a floor. Settings → “How hard is a hard tap?” picks Gentle, Normal or Firm.
 
 ### The peeking widget
 Babes hides behind the edge of the screen, two paws curled over it, and every few seconds plays a little scene: peekaboo with a wave, a shy peek, a “boo!”, blowing a heart, or nodding off. Tap it to slide it out and talk. Drag it up or down, or across to the other side; the spot is remembered. It tucks itself away again after 12 quiet seconds. Turn this off in Settings → “Peek from the edge” to get the big centered Babes back.

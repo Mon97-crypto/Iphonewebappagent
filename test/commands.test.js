@@ -96,6 +96,8 @@ test('custom wake name and unknown fallthrough', () => {
     assert.equal(parse(w, { wakeName: 'babes' }).app, 'tiktok', w);
   assert.equal(parse('plan a birthday party for my sister next saturday').type, 'unknown');
   assert.equal(parse('stop').type, 'stop');
+  assert.equal(parse('tell me a joke').type, 'joke');
+  assert.equal(parse('tell dad i love him').type, 'message');
 });
 
 test('message bodies keep their casing and punctuation', () => {
