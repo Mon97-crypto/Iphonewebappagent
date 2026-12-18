@@ -33,8 +33,16 @@ Siri runs commands. Pip helps you **write**, and it's a character you like havin
 4. **Personality.** An animated mascot with moods, colors and a voice. It's cute, and cute sells (see Duolingo, Finch, Tamagotchi).
 5. **Private by default.** Contacts, notes and taught phrases stay on the phone. Only Pro AI requests leave it, as text.
 
-**Free:** every on-device command, dictation pad, sending, timers, notes, 3 taught phrases.
-**Pro ($2/mo):** AI that understands anything, Magic Rewrite and translate, spoken answers, all colors, unlimited phrases.
+**Right now Pip is free, AI included** (`FREE_MODE` is on by default). Every device automatically gets a free AI pass. Each pass gets `FREE_DAILY_LIMIT` smart requests a day (default 20). `AI_GLOBAL_DAILY_LIMIT` (default 3000 a day per server instance, about $0.30) caps total AI spend. Pricing screens are hidden.
+
+**When you're ready to charge**, set `FREE_MODE=0` in Vercel and redeploy. The Stripe Pro flow comes back unchanged:
+- **Free:** every on-device command, dictation pad, sending, timers, notes, 3 taught phrases.
+- **Pro ($2/mo):** AI that understands anything, the reply helper, Magic Rewrite and translate, spoken answers, all colors, unlimited phrases.
+
+### The peeking widget
+Pip hides at the edge of the screen and peeks out every few seconds. Tap it to slide it out and talk. Drag it up or down, or across to the other side; the spot is remembered. It tucks itself away again after 12 quiet seconds. Turn this off in Settings → “Peek from the edge” to get the big centered Pip back.
+
+iOS doesn't let any app (web or App Store) float on top of other apps, so the peeking happens inside Pip only. The closest thing outside Pip is the Home Screen icon. A real Home Screen widget would need a native iOS app.
 
 **What AI costs you:** Pip uses **Claude Haiku 5.5** ($0.10 per million input tokens, $0.50 per million output tokens), with thinking off, low effort and short answer caps. A typical Pro request is about 700 tokens in and under 100 out, so roughly **$0.0001** (a hundredth of a cent).
 - A normal user (5–10 AI requests a day) costs about **$0.02–$0.03 a month**.

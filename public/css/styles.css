@@ -178,3 +178,50 @@ body[data-skin='midnight'] .list .item { background: #ffffff10; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (min-height: 760px) { .stage { gap: 16px; } }
+
+/* =====================================================================
+   Peek mode: Pip hides at the screen edge and peeks out. Tap to talk.
+   ===================================================================== */
+body.peek .stage { justify-content: flex-start; padding-top: 8vh; }
+body.peek .stage .peek-hint { display: block; }
+.peek-hint { display: none; text-align: center; color: var(--muted); font-weight: 600; max-width: 260px; line-height: 1.4; }
+body.peek #pip {
+  position: fixed; z-index: 4; width: 128px; right: 0; top: var(--peek-y, 58%);
+  transform: translate(46%, -50%) rotate(-16deg);
+  transition: transform .55s cubic-bezier(.34, 1.56, .64, 1), top .2s ease;
+  filter: drop-shadow(0 8px 14px rgba(80, 40, 60, .18));
+  touch-action: none;
+}
+body.peek #pip svg { animation: peekaboo 7s ease-in-out infinite; }
+body.peek #pip .eyes { transform: translateX(-7px); transition: transform .3s; }
+body.peek.peek-left #pip { right: auto; left: 0; transform: translate(-46%, -50%) rotate(16deg); }
+body.peek.peek-left #pip .eyes { transform: translateX(7px); }
+body.peek.peek-left #pip svg { animation-name: peekaboo-left; }
+body.peek.peek-open #pip { transform: translate(-12%, -50%) rotate(-4deg); }
+body.peek.peek-left.peek-open #pip { transform: translate(12%, -50%) rotate(4deg); }
+body.peek.peek-open #pip svg, body.peek #pip.dragging svg { animation: none; }
+body.peek #pip.dragging { transition: none; }
+
+/* Speech bubble sits beside Pip */
+body.peek .bubble {
+  position: fixed; z-index: 4; top: var(--peek-y, 58%); right: 118px; left: auto;
+  max-width: min(64vw, 300px); transform: translateY(-50%) scale(.6); transform-origin: right center;
+  opacity: 0; pointer-events: none; transition: opacity .25s, transform .35s cubic-bezier(.34, 1.56, .64, 1); animation: none;
+}
+body.peek .bubble::after { left: auto; right: -14px; bottom: auto; top: 50%; margin: -8px 0 0; border: 8px solid transparent; border-left-color: var(--card); }
+body.peek.peek-left .bubble { right: auto; left: 118px; transform-origin: left center; }
+body.peek.peek-left .bubble::after { right: auto; left: -14px; border-left-color: transparent; border-right-color: var(--card); }
+body.peek.peek-open .bubble, body.peek.bubble-on .bubble { opacity: 1; transform: translateY(-50%) scale(1); }
+
+/* Collapsed: a calm, empty screen. Open: typing box and hints come back. */
+body.peek:not(.peek-open) .composer { opacity: 0; pointer-events: none; transform: translateY(20px); }
+body.peek .composer { transition: opacity .25s, transform .3s; }
+
+@keyframes peekaboo { 0%, 78%, 100% { transform: translateX(0); } 84% { transform: translateX(-16px) rotate(-6deg); } 90% { transform: translateX(-10px) rotate(3deg); } }
+@keyframes peekaboo-left { 0%, 78%, 100% { transform: translateX(0); } 84% { transform: translateX(16px) rotate(6deg); } 90% { transform: translateX(10px) rotate(-3deg); } }
+/* Solid bubble so card text never shows through; while cards are open, Pip moves above them. */
+body.peek .bubble { background: color-mix(in srgb, var(--card) 100%, var(--bg)); background: var(--bg); box-shadow: var(--shadow); }
+body.peek .bubble::after { border-left-color: var(--bg); }
+body.peek.peek-left .bubble::after { border-left-color: transparent; border-right-color: var(--bg); }
+body.peek.cards-open #pip, body.peek.cards-open .bubble { top: min(var(--peek-y, 58%), 30%); }
+body.peek.cards-open .peek-hint { visibility: hidden; }

@@ -16,7 +16,11 @@ const defaults = {
   contacts: [],
   custom: [],
   notes: [],
-  pro: null, // { token, exp }
+  pro: null, // { token, exp, free? }
+  freeMode: true, // set from the server on boot; false = paid Pro mode
+  peek: true,
+  peekSide: 'right',
+  peekY: 58,
 };
 const store = {
   s: { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') },
@@ -56,6 +60,7 @@ function say(text, { speak = true, state = 'happy' } = {}) {
   bubble.style.animation = '';
   if (speak && S().voice && 'speechSynthesis' in window) talk(text);
   else mood(state, 1400);
+  flashBubble();
 }
 let toastTimer;
 function toast(msg) {
@@ -354,7 +359,7 @@ async function run(a, raw = '') {
       return launch(urls.shortcut(a.name, a.input), a.friendly ? `Okay, ${a.friendly}!` : `Running ${a.name}!`, `Run ${a.name}`);
     }
     case 'teach': {
-      if (!isPro() && S().custom.length >= FREE_CUSTOM) return upsell(`I can learn ${FREE_CUSTOM} phrases for free. Pro lets me learn unlimited!`);
+      if (!isPro() && !S().freeMode && S().custom.length >= FREE_CUSTOM) return upsell(`I can learn ${FREE_CUSTOM} phrases for free. Pro lets me learn unlimited!`);
       const test = parse(a.action, { customCommands: [] });
       if (test.type === 'unknown' && !isPro()) return say(`Hmm, I don't know how to “${a.action}” yet.`, { state: 'confused' });
       const custom = S().custom.filter((c) => c.phrase !== a.phrase).concat({ phrase: a.phrase, action: a.action });
@@ -417,7 +422,8 @@ async function brainCall(payload) {
     body: JSON.stringify(payload),
   });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) { store.set({ pro: null }); applyPro(); throw new Error('pro_required'); }
+  if (r.status === 401) { store.set({ pro: null }); applyPro(); if (S().freeMode) getFreePass(); throw new Error('pro_required'); }
+  if (r.status === 503) throw new Error('I didn’t get that one 🙈 Say “help” to see what I can do.');
   if (!r.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
@@ -510,6 +516,7 @@ $('#reply-row').addEventListener('click', (e) => {
 });
 
 function upsell(msg) {
+  if (S().freeMode) return say('I need a connection for the smart stuff 🌐 Try again in a moment!', { speak: false, state: 'confused' });
   say(msg, { state: 'confused' });
   const b = el('button', { className: 'btn primary', textContent: '⭐ Try Pip Pro: $2/month' });
   b.onclick = () => openSettings(true);
@@ -600,6 +607,7 @@ const dlg = $('#settings');
 function openSettings(scrollToPro = false) {
   $('#set-name').value = S().name;
   $('#set-voice').checked = S().voice;
+  $('#set-peek').checked = S().peek;
   $('#set-wake').checked = S().wake;
   $('#set-auto').checked = S().autoOpen;
   $('#set-bridge').checked = S().bridge;
@@ -614,6 +622,7 @@ $('#set-name').onchange = (e) => {
   store.set({ name }); applyName();
 };
 $('#set-voice').onchange = (e) => store.set({ voice: e.target.checked });
+$('#set-peek').onchange = (e) => { store.set({ peek: e.target.checked }); applyPeek(); };
 $('#set-wake').onchange = (e) => store.set({ wake: e.target.checked });
 $('#set-auto').onchange = (e) => store.set({ autoOpen: e.target.checked });
 $('#set-bridge').onchange = (e) => store.set({ bridge: e.target.checked });
@@ -621,7 +630,7 @@ $('#set-lang').onchange = (e) => { store.set({ lang: e.target.value }); if (list
 $('#skins').addEventListener('click', (e) => {
   const b = e.target.closest('[data-skin]');
   if (!b) return;
-  if (b.classList.contains('pro') && !isPro()) { toast('That color is a Pro perk 🎨'); return; }
+  if (b.classList.contains('pro') && !isPro() && !S().freeMode) { toast('That color is a Pro perk 🎨'); return; }
   store.set({ skin: b.dataset.skin }); applySkin();
 });
 $('#c-add').onclick = () => {
@@ -687,12 +696,24 @@ $('#btn-manage').onclick = async () => {
 };
 function applyPro() {
   const pro = isPro();
-  document.body.classList.toggle('is-pro', pro);
-  $('#pro-badge').hidden = !pro;
+  const free = S().freeMode;
+  document.body.classList.toggle('is-pro', pro || free);
+  $('#free-card').hidden = !free;
+  $('#pro-card').hidden = free;
+  $('#pro-badge').hidden = !pro || free || !!S().pro?.free;
   $('#pro-actions').hidden = pro;
   $('#pro-active').hidden = !pro;
   if (pro) { handoffEl.hidden = true; handoffEl.replaceChildren(); }
-  if (!pro && S().skin !== 'peach') { store.set({ skin: 'peach' }); applySkin(); }
+  if (!pro && !free && S().skin !== 'peach') { store.set({ skin: 'peach' }); applySkin(); }
+}
+async function getFreePass() {
+  try {
+    const p = await api('/api/verify', { free: true });
+    store.set({ pro: p, freeMode: true });
+  } catch (e) {
+    if (e.message === 'free_off') store.set({ freeMode: false });
+  }
+  applyPro();
 }
 async function checkProOnLoad() {
   const params = new URLSearchParams(location.search);
@@ -707,10 +728,13 @@ async function checkProOnLoad() {
   } else if (params.get('checkout') === 'cancelled') {
     history.replaceState({}, '', '/');
   }
+  if (S().freeMode !== false && (!S().pro || S().pro.free)) {
+    if (!isPro()) return getFreePass();
+  }
   // Refresh the pass when it's within 5 days of expiring
   const p = S().pro;
   if (p && p.exp * 1000 - Date.now() < 5 * 86400e3) {
-    try { store.set({ pro: await api('/api/verify', { token: p.token }) }); } catch { if (p.exp * 1000 < Date.now()) store.set({ pro: null }); }
+    try { store.set({ pro: await api('/api/verify', { token: p.token }) }); } catch (e) { if (e.message === 'free_off') store.set({ freeMode: false }); if (p.exp * 1000 < Date.now()) store.set({ pro: null }); }
     applyPro();
   }
 }
@@ -728,12 +752,78 @@ function applyName() {
   document.querySelectorAll('.buddy-name').forEach((n) => (n.textContent = S().name));
   pip.setAttribute('aria-label', `Talk to ${S().name}`);
 }
+// ===========================================================================
+// Peek widget: Pip hides at the screen edge. Tap = slide out and listen.
+// Drag up/down to move it, across the screen to switch sides.
+// ===========================================================================
+let tuckTimer, bubbleTimer, dragged = false;
+function applyPeek() {
+  const b = document.body;
+  b.classList.toggle('peek', S().peek);
+  b.classList.toggle('peek-left', S().peek && S().peekSide === 'left');
+  b.classList.remove('peek-open');
+  b.style.setProperty('--peek-y', `${S().peekY}%`);
+}
+function scheduleTuck() {
+  clearTimeout(tuckTimer);
+  tuckTimer = setTimeout(() => {
+    const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    const busy = listener.active || typing || dlg.open || speechSynthesis?.speaking || pip.dataset.state === 'thinking';
+    if (busy) return scheduleTuck();
+    document.body.classList.remove('peek-open');
+  }, 12000);
+}
+function flashBubble() {
+  if (!S().peek) return;
+  document.body.classList.add('bubble-on');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => document.body.classList.remove('bubble-on'), 6000);
+  if (document.body.classList.contains('peek-open')) scheduleTuck();
+}
+(() => {
+  let start = null;
+  pip.addEventListener('pointerdown', (e) => {
+    if (!S().peek) return;
+    start = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    if (!start.moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) return;
+    start.moved = true;
+    pip.classList.add('dragging');
+    const y = Math.min(85, Math.max(15, (e.clientY / innerHeight) * 100));
+    document.body.style.setProperty('--peek-y', `${y}%`);
+    const side = e.clientX < innerWidth / 2 ? 'left' : 'right';
+    document.body.classList.toggle('peek-left', side === 'left');
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!start) return;
+    if (start.moved) {
+      dragged = true;
+      setTimeout(() => (dragged = false), 350);
+      pip.classList.remove('dragging');
+      store.set({
+        peekY: Math.round(Math.min(85, Math.max(15, (e.clientY / innerHeight) * 100))),
+        peekSide: e.clientX < innerWidth / 2 ? 'left' : 'right',
+      });
+    }
+    start = null;
+  });
+})();
+// Keep Pip clear of the pad and the reply card while they're on screen.
+const syncCards = () => document.body.classList.toggle('cards-open', !padEl.hidden || !$('#incoming').hidden);
+new MutationObserver(syncCards).observe(padEl, { attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(syncCards).observe($('#incoming'), { attributes: true, attributeFilter: ['hidden'] });
+for (const sel of ['#type-input', '#pad-text', '#incoming-text']) $(sel)?.addEventListener('focus', () => S().peek && document.body.classList.add('peek-open'));
+
 function setHandsFreeUI(on) { $('#btn-handsfree').setAttribute('aria-pressed', String(on)); }
 
 // ===========================================================================
 // Wiring
 // ===========================================================================
 pip.addEventListener('click', () => {
+  if (dragged) { dragged = false; return; }
+  if (S().peek) { document.body.classList.add('peek-open'); scheduleTuck(); }
   audioCtx ||= (window.AudioContext || window.webkitAudioContext) && new (window.AudioContext || window.webkitAudioContext)();
   if (listener.dictating) return listener.stopDictation();
   if (listener.active && !listener.handsFree) return listener.stop();
@@ -787,6 +877,7 @@ $('#install-close').onclick = () => { $('#install-hint').hidden = true; localSto
 
 // Boot
 applySkin();
+applyPeek();
 applyName();
 applyPro();
 if (S().consent) showApp(); else $('#consent').hidden = false;

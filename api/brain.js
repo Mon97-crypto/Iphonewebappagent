@@ -19,13 +19,14 @@ const client = new Anthropic(); // reads ANTHROPIC_API_KEY
 
 // Best-effort per-pass daily cap (per warm instance). Swap for Vercel KV/Upstash when you scale.
 const usage = new Map();
-function overLimit(id) {
+const FREE_DAILY_LIMIT = Number(process.env.FREE_DAILY_LIMIT || 20);
+const GLOBAL_DAILY_LIMIT = Number(process.env.AI_GLOBAL_DAILY_LIMIT || 3000); // ~$0.30/day at Haiku prices
+function overLimit(id, limit) {
   const day = new Date().toISOString().slice(0, 10);
-  const key = `${day}:${id}`;
-  const n = (usage.get(key) || 0) + 1;
-  usage.set(key, n);
+  const bump = (k) => { const n = (usage.get(k) || 0) + 1; usage.set(k, n); return n; };
   if (usage.size > 5000) usage.clear();
-  return n > DAILY_LIMIT;
+  if (bump(`${day}:*`) > GLOBAL_DAILY_LIMIT) return true; // ceiling on total spend per instance
+  return bump(`${day}:${id}`) > limit;
 }
 
 const COMMAND_SYSTEM = `You are Pip, a tiny, warm, playful voice buddy living on the user's iPhone.
@@ -100,7 +101,9 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
   const pass = verify(bearer(req));
   if (!pass) return json(res, 401, { error: 'pro_required' });
-  if (overLimit(pass.sub || pass.exp)) return json(res, 429, { error: "Pip needs a nap — daily AI limit reached. Back tomorrow!" });
+  if (pass.kind === 'free' && process.env.FREE_MODE === '0') return json(res, 401, { error: 'pro_required' });
+  const limit = pass.kind === 'free' ? FREE_DAILY_LIMIT : DAILY_LIMIT;
+  if (overLimit(pass.sub || pass.exp, limit)) return json(res, 429, { error: 'Pip needs a nap: that’s all the smart stuff for today. Back tomorrow! 😴' });
 
   const body = req.body || {};
   const text = String(body.text || '').slice(0, 4000);

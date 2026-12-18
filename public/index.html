@@ -75,6 +75,7 @@
         </svg>
         <span class="ring"></span>
       </button>
+      <p class="peek-hint" id="peek-hint">Pip is hiding at the edge 👀<br />Tap it to talk, or drag it around.</p>
       <p id="transcript" class="transcript" aria-live="polite"></p>
       <div id="handoff" class="handoff" hidden></div>
     </section>
@@ -142,6 +143,11 @@
     <form method="dialog" class="sheet-inner">
       <div class="sheet-head"><h2>Settings</h2><button class="icon-btn" value="close" aria-label="Close">✕</button></div>
 
+      <section class="card pro-card" id="free-card" hidden>
+        <h3>Pip is free 💛</h3>
+        <p class="tiny">Everything is included right now: reply helper, Magic Rewrite, translate, “understands anything”, all colors. Smart (AI) requests are limited to a few dozen a day so Pip stays free for everyone.</p>
+      </section>
+
       <section class="card pro-card" id="pro-card">
         <h3>Pip Pro <span class="price">$2/month</span></h3>
         <ul class="pro-list">
@@ -174,6 +180,7 @@
             <button type="button" data-skin="midnight" class="skin midnight pro" aria-label="Midnight (Pro)"></button>
           </div>
         </label>
+        <label class="toggle"><input type="checkbox" id="set-peek" /> <span>Peek from the edge of the screen (drag Pip up, down or to the other side)</span></label>
         <label class="toggle"><input type="checkbox" id="set-voice" /> <span>Pip talks back</span></label>
         <label class="toggle"><input type="checkbox" id="set-wake" /> <span>Hands-free needs the wake word (“hey <span class="buddy-name">Pip</span>”)</span></label>
         <label class="toggle"><input type="checkbox" id="set-auto" /> <span>Open apps right away (no confirm tap)</span></label>
